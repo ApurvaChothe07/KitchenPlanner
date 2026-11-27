@@ -37,11 +37,17 @@ export const clampWithinRoom = (posX, posY, widthMm, depthMm, roomWidthMm, roomL
 export const isCabinetColliding = (cabA, cabB) => {
   if (cabA.id === cabB.id) return false;
 
-  // Vertical elevation check: Wall cabinets don't collide with Base cabinets
-  const isAWall = cabA.cabinetType === 'WALL' || (cabA.posZ && cabA.posZ >= 1400);
-  const isBWall = cabB.cabinetType === 'WALL' || (cabB.posZ && cabB.posZ >= 1400);
-  if (isAWall !== isBWall) {
-    return false; // Different vertical levels (countertop vs overhead)
+  // Vertical elevation check:
+  // If vertical ranges do not overlap (e.g. overhead wall cabinet above standard base cabinet), no collision
+  const aHeight = cabA.heightMm || (cabA.cabinetType === 'TALL' ? 2100 : cabA.cabinetType === 'WALL' ? 720 : 860);
+  const bHeight = cabB.heightMm || (cabB.cabinetType === 'TALL' ? 2100 : cabB.cabinetType === 'WALL' ? 720 : 860);
+  const aBottomZ = cabA.posZ || 0;
+  const aTopZ = aBottomZ + aHeight;
+  const bBottomZ = cabB.posZ || 0;
+  const bTopZ = bBottomZ + bHeight;
+
+  if (aTopZ <= bBottomZ || aBottomZ >= bTopZ) {
+    return false; // Non-overlapping vertical elevation
   }
 
   const isARot = cabA.rotation === 90 || cabA.rotation === 270;

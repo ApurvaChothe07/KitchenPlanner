@@ -185,6 +185,15 @@ const userAddedCabinets = [
     } else if (cab.posY === 0 && cab.posX > 0) {
       // Top wall run: handles must face SOUTH (opposite to top wall) -> 0°
       assert.strictEqual(cab.rotation, 0, `Cabinet ${cab.id} on Top wall in ${layout} must have rotation 0° so handles face into room`);
+    } else if (cab.posY >= 3600 - 650) {
+      // Bottom wall run: handles must face NORTH (opposite to bottom wall) -> 180°
+      assert.strictEqual(cab.rotation, 180, `Cabinet ${cab.id} on Bottom wall in ${layout} must have rotation 180° so handles face into room`);
+    }
+
+    // In ISLAND layout: verify all cabinets are attached to perimeter walls (no middle floating units)
+    if (layout === 'ISLAND') {
+      const isAttachedToWall = cab.posX === 0 || cab.posY === 0 || cab.posX >= 4500 - 650 || cab.posY >= 3600 - 650;
+      assert.ok(isAttachedToWall, `Cabinet ${cab.id} (${cab.cabinetType}) in ISLAND layout must be attached to a perimeter wall, not floating in middle`);
     }
   });
 });
@@ -202,8 +211,47 @@ console.log('✓ Auto-arrange for dynamically added components across all 5 layo
     } else if (cab.posY === 0 && cab.posX > 0 && cab.posX < 4500 - 650) {
       assert.strictEqual(cab.rotation, 0, `Starter ${cab.id} on Top wall in ${layout} must have rotation 0°`);
     }
+
+    if (layout === 'ISLAND') {
+      const isAttachedToWall = cab.posX === 0 || cab.posY === 0 || cab.posX >= 4500 - 650 || cab.posY >= 3600 - 650;
+      assert.ok(isAttachedToWall, `Starter cabinet ${cab.id} (${cab.cabinetType}) in ISLAND layout must be attached to a perimeter wall, not floating in middle`);
+    }
   });
 });
 console.log('✓ Starter templates handle orientation opposite to active walls verified');
+
+// 10. Comprehensive Zero-Collision Verification (User-Added Cabinets Across Layouts)
+const extraCabinetsToTest = [
+  { id: 901, cabinetType: 'BASE', widthMm: 600, depthMm: 600, heightMm: 860, posX: 100, posY: 100 },
+  { id: 902, cabinetType: 'SINK_BASE', widthMm: 900, depthMm: 600, heightMm: 860, posX: 100, posY: 100 },
+  { id: 903, cabinetType: 'WALL', widthMm: 600, depthMm: 350, heightMm: 720, posZ: 1450, posX: 100, posY: 100 },
+  { id: 904, cabinetType: 'TALL', widthMm: 600, depthMm: 600, heightMm: 2100, posX: 100, posY: 100 },
+  { id: 905, cabinetType: 'DRAWER_BASE', widthMm: 600, depthMm: 600, heightMm: 860, posX: 100, posY: 100 },
+  { id: 906, cabinetType: 'HOB_BASE', widthMm: 900, depthMm: 600, heightMm: 860, posX: 100, posY: 100 }
+];
+
+['STRAIGHT', 'L_SHAPED', 'U_SHAPED', 'PARALLEL', 'ISLAND'].forEach((layout) => {
+  const starters = generateLayoutCabinets(layout, 4500, 3600, 2800);
+  for (let count = 0; count <= extraCabinetsToTest.length; count++) {
+    const combined = count === 0 ? starters : [...starters, ...extraCabinetsToTest.slice(0, count)];
+    const arranged = autoArrangeExistingCabinets(combined, layout, 4500, 3600, 2800);
+
+    // Verify all cabinets preserved
+    assert.strictEqual(arranged.length, combined.length, `No cabinets should be lost in ${layout} (+${count} extra)`);
+
+    // Verify ZERO collisions / overlapping between any pair of cabinets
+    for (let i = 0; i < arranged.length; i++) {
+      for (let j = i + 1; j < arranged.length; j++) {
+        const colliding = isCabinetColliding(arranged[i], arranged[j]);
+        assert.strictEqual(
+          colliding,
+          false,
+          `Cabinet ${arranged[i].id} (${arranged[i].cabinetType}) and Cabinet ${arranged[j].id} (${arranged[j].cabinetType}) must NOT overlap in ${layout}`
+        );
+      }
+    }
+  }
+});
+console.log('✓ Zero-collision guarantee for auto-arrange verified across all 5 layout shapes with dynamic user components');
 
 console.log('\nALL 2D AND 3D COORDINATE TESTS PASSED SUCCESSFULLY!');

@@ -8,6 +8,8 @@
  * - ISLAND (Perimeter run + freestanding center island)
  */
 
+import { isCabinetColliding } from './coordinates.js';
+
 export const LAYOUT_CONFIGS = {
   L_SHAPED: {
     id: 'L_SHAPED',
@@ -40,9 +42,9 @@ export const LAYOUT_CONFIGS = {
   ISLAND: {
     id: 'ISLAND',
     name: 'Island Kitchen',
-    description: 'Perimeter preparation run with a freestanding center island for cooking, dining, and social prep.',
-    activeWalls: ['TOP', 'LEFT', 'ISLAND'],
-    badge: 'Luxury & Social'
+    description: 'Perimeter preparation run with dedicated cooking, prep, and washing zones along perimeter walls.',
+    activeWalls: ['TOP', 'LEFT', 'RIGHT'],
+    badge: 'Luxury & Spacious'
   }
 };
 
@@ -589,17 +591,18 @@ export const generateLayoutCabinets = (layoutType, roomWidthMm, roomLengthMm, ro
     }
 
     case 'ISLAND': {
-      // Perimeter Run along Back Wall
+      // Perimeter Run along Back Wall (posY = 0, rotation = 0 -> handles face South into room)
       cabinets.push(
         createCab({
           cabinetType: 'TALL',
           widthMm: 600,
           depthMm: 600,
           heightMm: 2100,
-          posX: 200,
+          posX: 600,
           posY: 0,
           finishColor: '#1e293b',
-          notes: 'Integrated refrigerator / oven tall unit'
+          notes: 'Integrated refrigerator / oven tall unit',
+          rotation: 0
         })
       );
       cabinets.push(
@@ -608,9 +611,10 @@ export const generateLayoutCabinets = (layoutType, roomWidthMm, roomLengthMm, ro
           widthMm: 600,
           depthMm: 600,
           heightMm: 860,
-          posX: 800,
+          posX: 1200,
           posY: 0,
-          finishColor: '#38bdf8'
+          finishColor: '#38bdf8',
+          rotation: 0
         })
       );
       cabinets.push(
@@ -619,10 +623,11 @@ export const generateLayoutCabinets = (layoutType, roomWidthMm, roomLengthMm, ro
           widthMm: 600,
           depthMm: 350,
           heightMm: 720,
-          posX: 800,
+          posX: 1200,
           posY: 0,
           posZ: 1450,
-          finishColor: '#94a3b8'
+          finishColor: '#94a3b8',
+          rotation: 0
         })
       );
       cabinets.push(
@@ -631,9 +636,10 @@ export const generateLayoutCabinets = (layoutType, roomWidthMm, roomLengthMm, ro
           widthMm: 900,
           depthMm: 600,
           heightMm: 860,
-          posX: 1400,
+          posX: 1800,
           posY: 0,
-          finishColor: '#0284c7'
+          finishColor: '#0284c7',
+          rotation: 0
         })
       );
       cabinets.push(
@@ -642,38 +648,40 @@ export const generateLayoutCabinets = (layoutType, roomWidthMm, roomLengthMm, ro
           widthMm: 900,
           depthMm: 350,
           heightMm: 720,
-          posX: 1400,
+          posX: 1800,
           posY: 0,
           posZ: 1450,
-          finishColor: '#cbd5e1'
+          finishColor: '#cbd5e1',
+          rotation: 0
         })
       );
-      cabinets.push(
-        createCab({
-          cabinetType: 'BASE',
-          widthMm: 600,
-          depthMm: 600,
-          heightMm: 860,
-          posX: 2300,
-          posY: 0,
-          finishColor: '#38bdf8'
-        })
-      );
+      if (2700 + 600 <= roomWidthMm) {
+        cabinets.push(
+          createCab({
+            cabinetType: 'BASE',
+            widthMm: 600,
+            depthMm: 600,
+            heightMm: 860,
+            posX: 2700,
+            posY: 0,
+            finishColor: '#38bdf8',
+            rotation: 0
+          })
+        );
+      }
 
-      // Freestanding Center Island (placed in middle of floor)
-      const islandX = Math.max(600, Math.round((roomWidthMm - 1500) / 2));
-      const islandY = Math.max(1200, Math.round(roomLengthMm * 0.45));
-
+      // Left Wall Run (Cooking & Drawer Storage attached to Left Wall: posX = 0, rotation = 270 -> handles face East into room)
       cabinets.push(
         createCab({
           cabinetType: 'HOB_BASE',
           widthMm: 900,
           depthMm: 600,
           heightMm: 860,
-          posX: islandX,
-          posY: islandY,
+          posX: 0,
+          posY: 600,
           finishColor: '#f97316',
-          notes: 'Center island cooktop station'
+          notes: 'Hob cooktop station',
+          rotation: 270
         })
       );
       cabinets.push(
@@ -682,10 +690,11 @@ export const generateLayoutCabinets = (layoutType, roomWidthMm, roomLengthMm, ro
           widthMm: 600,
           depthMm: 600,
           heightMm: 860,
-          posX: islandX + 900,
-          posY: islandY,
+          posX: 0,
+          posY: 1500,
           finishColor: '#64748b',
-          notes: 'Island deep drawer storage'
+          notes: 'Island deep drawer storage',
+          rotation: 270
         })
       );
       break;
@@ -743,23 +752,68 @@ export const autoArrangeExistingCabinets = (
   const wallElevZ = Math.min(1450, Math.max(1200, roomHeightMm - 1350));
   const arranged = [];
 
-  const placeCab = (cab, posX, posY, posZ = 0, rotation = 0) => {
+  // Helper to place a cabinet and strictly guarantee no overlap
+  const tryPlaceCab = (cab, posX, posY, posZ = 0, rotation = 0) => {
     const isRot = rotation === 90 || rotation === 270;
     const effW = isRot ? cab.depthMm : cab.widthMm;
     const effD = isRot ? cab.widthMm : cab.depthMm;
     const maxX = Math.max(0, roomWidthMm - effW);
     const maxY = Math.max(0, roomLengthMm - effD);
-    arranged.push({
+
+    const clampedX = Math.max(0, Math.min(Math.round(posX / 50) * 50, maxX));
+    const clampedY = Math.max(0, Math.min(Math.round(posY / 50) * 50, maxY));
+    const clampedZ = Math.round(posZ / 50) * 50;
+
+    const candidate = {
       ...cab,
-      posX: Math.max(0, Math.min(Math.round(posX / 50) * 50, maxX)),
-      posY: Math.max(0, Math.min(Math.round(posY / 50) * 50, maxY)),
-      posZ: Math.round(posZ / 50) * 50,
+      posX: clampedX,
+      posY: clampedY,
+      posZ: clampedZ,
       rotation: rotation
-    });
+    };
+
+    // Check collision with already arranged units
+    const hasCollision = arranged.some((other) => isCabinetColliding(candidate, other));
+    if (!hasCollision) {
+      arranged.push(candidate);
+      return true;
+    }
+    return false;
+  };
+
+  // Helper methods to place on specific walls (handles face opposite to walls)
+  const placeOnTopWall = (cab, curX, posZ = 0) => {
+    const maxX = roomWidthMm - cab.widthMm;
+    let x = Math.min(curX, maxX);
+    x = Math.max(0, Math.round(x / 50) * 50);
+    return tryPlaceCab(cab, x, 0, posZ, 0);
+  };
+
+  const placeOnLeftWall = (cab, curY, posZ = 0) => {
+    const maxY = roomLengthMm - cab.widthMm;
+    let y = Math.min(curY, maxY);
+    y = Math.max(0, Math.round(y / 50) * 50);
+    return tryPlaceCab(cab, 0, y, posZ, 270);
+  };
+
+  const placeOnRightWall = (cab, curY, posZ = 0) => {
+    const rightX = Math.max(0, roomWidthMm - cab.depthMm);
+    const maxY = roomLengthMm - cab.widthMm;
+    let y = Math.min(curY, maxY);
+    y = Math.max(0, Math.round(y / 50) * 50);
+    return tryPlaceCab(cab, rightX, y, posZ, 90);
+  };
+
+  const placeOnBottomWall = (cab, curX, posZ = 0) => {
+    const bottomY = Math.max(0, roomLengthMm - cab.depthMm);
+    const maxX = roomWidthMm - cab.widthMm;
+    let x = Math.min(curX, maxX);
+    x = Math.max(0, Math.round(x / 50) * 50);
+    return tryPlaceCab(cab, x, bottomY, posZ, 180);
   };
 
   // Combine floor units in ergonomic sequence:
-  // Storage/Tall -> Sink/Wet prep -> Workspace/Prep -> Cooktop/Hob -> Drawers -> Misc
+  // Storage/Tall -> Sink/Wet prep -> Workspace/Prep -> Drawers -> Cooktop/Hob -> Misc
   const floorUnits = [
     ...tallUnits,
     ...sinkUnits,
@@ -769,224 +823,217 @@ export const autoArrangeExistingCabinets = (
     ...otherUnits
   ];
 
+  // 1. Arrange Floor Units along layout active walls
   switch (layoutType) {
     case 'STRAIGHT': {
-      // Linear run along Top/Back wall (posY = 0)
-      // Handles face SOUTH (opposite to top wall), rotation: 0
       let curX = 0;
-      floorUnits.forEach((cab) => {
-        if (curX + cab.widthMm > roomWidthMm && curX > 0) {
-          // Wrap to front/secondary offset run if room width exceeded
-          placeCab(
-            cab,
-            Math.max(0, curX - roomWidthMm),
-            Math.min(roomLengthMm - cab.depthMm, 1200),
-            0,
-            0
-          );
-        } else {
-          placeCab(cab, curX, 0, 0, 0);
-          curX += cab.widthMm;
-        }
-      });
+      let bottomX = 0;
 
-      // Overhead wall units along Top wall
-      let wallX = 0;
-      wallUnits.forEach((cab) => {
-        placeCab(cab, wallX, 0, wallElevZ, 0);
-        wallX += cab.widthMm;
+      floorUnits.forEach((cab) => {
+        if (curX + cab.widthMm <= roomWidthMm) {
+          const placed = placeOnTopWall(cab, curX, 0);
+          if (placed) curX += cab.widthMm;
+          else {
+            if (bottomX + cab.widthMm <= roomWidthMm) {
+              const pBot = placeOnBottomWall(cab, bottomX, 0);
+              if (pBot) bottomX += cab.widthMm;
+            }
+          }
+        } else {
+          if (bottomX + cab.widthMm <= roomWidthMm) {
+            const placed = placeOnBottomWall(cab, bottomX, 0);
+            if (placed) bottomX += cab.widthMm;
+          }
+        }
       });
       break;
     }
 
     case 'L_SHAPED': {
-      // Corner connection: Left wall (X = 0) + Top wall (Y = 0)
-      const leftUnits = [];
-      const topUnits = [];
+      let topX = 0;
+      let leftY = 600;
+      let rightY = 600;
+      let bottomX = 600;
 
       floorUnits.forEach((cab, idx) => {
-        if (cab.cabinetType === 'SINK_BASE' || idx % 2 === 0) {
-          leftUnits.push(cab);
+        let placed = false;
+        const preferTop = cab.cabinetType === 'SINK_BASE' || (idx % 2 === 0);
+
+        if (preferTop) {
+          if (topX + cab.widthMm <= roomWidthMm) {
+            placed = placeOnTopWall(cab, topX, 0);
+            if (placed) topX += cab.widthMm;
+          }
+          if (!placed && leftY + cab.widthMm <= roomLengthMm) {
+            placed = placeOnLeftWall(cab, leftY, 0);
+            if (placed) leftY += cab.widthMm;
+          }
         } else {
-          topUnits.push(cab);
+          if (leftY + cab.widthMm <= roomLengthMm) {
+            placed = placeOnLeftWall(cab, leftY, 0);
+            if (placed) leftY += cab.widthMm;
+          }
+          if (!placed && topX + cab.widthMm <= roomWidthMm) {
+            placed = placeOnTopWall(cab, topX, 0);
+            if (placed) topX += cab.widthMm;
+          }
         }
-      });
 
-      // Left Run along X = 0 (moving down Y)
-      // Back flush against left wall, handles face EAST (opposite to left wall), rotation = 270
-      let curY = 0;
-      leftUnits.forEach((cab) => {
-        placeCab(cab, 0, curY, 0, 270);
-        curY += cab.widthMm;
-      });
-
-      // Top Run along Y = 0 (moving right along X, starting after left corner 600mm)
-      // Back flush against top wall, handles face SOUTH (opposite to top wall), rotation = 0
-      let curX = 600;
-      topUnits.forEach((cab) => {
-        placeCab(cab, curX, 0, 0, 0);
-        curX += cab.widthMm;
-      });
-
-      // Wall units: alternating between Top wall and Left wall
-      let wallX = 600;
-      let wallY = 0;
-      wallUnits.forEach((cab, idx) => {
-        if (idx % 2 === 0) {
-          placeCab(cab, wallX, 0, wallElevZ, 0);
-          wallX += cab.widthMm;
-        } else {
-          placeCab(cab, 0, wallY, wallElevZ, 270);
-          wallY += cab.widthMm;
+        // Spillover to opposite walls if active walls full
+        if (!placed && rightY + cab.widthMm <= roomLengthMm) {
+          placed = placeOnRightWall(cab, rightY, 0);
+          if (placed) rightY += cab.widthMm;
+        }
+        if (!placed && bottomX + cab.widthMm <= roomWidthMm - 600) {
+          placed = placeOnBottomWall(cab, bottomX, 0);
+          if (placed) bottomX += cab.widthMm;
         }
       });
       break;
     }
 
     case 'U_SHAPED': {
-      const runs = [[], [], []]; // 0: Left, 1: Top (Back), 2: Right
+      let topX = 0;
+      let leftY = 600;
+      let rightY = 600;
+      let bottomX = 600;
 
       floorUnits.forEach((cab, idx) => {
-        if (cab.cabinetType === 'SINK_BASE') {
-          runs[1].push(cab); // Center / Back wall
-        } else if (cab.cabinetType === 'HOB_BASE') {
-          runs[2].push(cab); // Right wall
+        let placed = false;
+        const target = idx % 3;
+
+        if (target === 1 || cab.cabinetType === 'SINK_BASE') {
+          if (topX + cab.widthMm <= roomWidthMm) {
+            placed = placeOnTopWall(cab, topX, 0);
+            if (placed) topX += cab.widthMm;
+          }
+        } else if (target === 0) {
+          if (leftY + cab.widthMm <= roomLengthMm) {
+            placed = placeOnLeftWall(cab, leftY, 0);
+            if (placed) leftY += cab.widthMm;
+          }
         } else {
-          runs[idx % 3].push(cab);
+          if (rightY + cab.widthMm <= roomLengthMm) {
+            placed = placeOnRightWall(cab, rightY, 0);
+            if (placed) rightY += cab.widthMm;
+          }
         }
-      });
 
-      // Left Run (X = 0, moving down Y)
-      // Back flush against left wall, handles face EAST (opposite to left wall), rotation = 270
-      let leftY = 0;
-      runs[0].forEach((cab) => {
-        placeCab(cab, 0, leftY, 0, 270);
-        leftY += cab.widthMm;
-      });
-
-      // Top Run (Y = 0, moving right along X starting after left corner 600)
-      // Back flush against top wall, handles face SOUTH (opposite to top wall), rotation = 0
-      let topX = 600;
-      runs[1].forEach((cab) => {
-        placeCab(cab, topX, 0, 0, 0);
-        topX += cab.widthMm;
-      });
-
-      // Right Run (X = rightX, moving down Y)
-      // Back flush against right wall, handles face WEST (opposite to right wall), rotation = 90
-      let rightY = 0;
-      runs[2].forEach((cab) => {
-        const rightX = Math.max(0, roomWidthMm - cab.depthMm);
-        placeCab(cab, rightX, rightY, 0, 90);
-        rightY += cab.widthMm;
-      });
-
-      // Distribute wall units across the 3 walls
-      let wLeftY = 0;
-      let wTopX = 600;
-      let wRightY = 0;
-      wallUnits.forEach((cab, idx) => {
-        const targetRun = idx % 3;
-        if (targetRun === 0) {
-          placeCab(cab, 0, wLeftY, wallElevZ, 270);
-          wLeftY += cab.widthMm;
-        } else if (targetRun === 1) {
-          placeCab(cab, wTopX, 0, wallElevZ, 0);
-          wTopX += cab.widthMm;
-        } else {
-          const rightX = Math.max(0, roomWidthMm - cab.depthMm);
-          placeCab(cab, rightX, wRightY, wallElevZ, 90);
-          wRightY += cab.widthMm;
+        // Spillover across active walls
+        if (!placed && topX + cab.widthMm <= roomWidthMm) {
+          placed = placeOnTopWall(cab, topX, 0);
+          if (placed) topX += cab.widthMm;
+        }
+        if (!placed && leftY + cab.widthMm <= roomLengthMm) {
+          placed = placeOnLeftWall(cab, leftY, 0);
+          if (placed) leftY += cab.widthMm;
+        }
+        if (!placed && rightY + cab.widthMm <= roomLengthMm) {
+          placed = placeOnRightWall(cab, rightY, 0);
+          if (placed) rightY += cab.widthMm;
+        }
+        if (!placed && bottomX + cab.widthMm <= roomWidthMm - 600) {
+          placed = placeOnBottomWall(cab, bottomX, 0);
+          if (placed) bottomX += cab.widthMm;
         }
       });
       break;
     }
 
     case 'PARALLEL': {
-      const leftRun = [];
-      const rightRun = [];
+      let leftY = 100;
+      let rightY = 100;
+      let topX = 600;
+      let bottomX = 600;
 
       floorUnits.forEach((cab, idx) => {
-        if (cab.cabinetType === 'SINK_BASE') {
-          leftRun.push(cab);
-        } else if (cab.cabinetType === 'HOB_BASE' || cab.cabinetType === 'TALL') {
-          rightRun.push(cab);
-        } else if (idx % 2 === 0) {
-          leftRun.push(cab);
+        let placed = false;
+        const preferLeft = (cab.cabinetType === 'SINK_BASE') || (idx % 2 === 0);
+
+        if (preferLeft) {
+          if (leftY + cab.widthMm <= roomLengthMm) {
+            placed = placeOnLeftWall(cab, leftY, 0);
+            if (placed) leftY += cab.widthMm;
+          }
+          if (!placed && rightY + cab.widthMm <= roomLengthMm) {
+            placed = placeOnRightWall(cab, rightY, 0);
+            if (placed) rightY += cab.widthMm;
+          }
         } else {
-          rightRun.push(cab);
+          if (rightY + cab.widthMm <= roomLengthMm) {
+            placed = placeOnRightWall(cab, rightY, 0);
+            if (placed) rightY += cab.widthMm;
+          }
+          if (!placed && leftY + cab.widthMm <= roomLengthMm) {
+            placed = placeOnLeftWall(cab, leftY, 0);
+            if (placed) leftY += cab.widthMm;
+          }
         }
-      });
 
-      // Left Run: Back against left wall, handles face EAST (opposite to left wall), rotation = 270
-      let leftY = 100;
-      leftRun.forEach((cab) => {
-        placeCab(cab, 0, leftY, 0, 270);
-        leftY += cab.widthMm;
-      });
-
-      // Right Run: Back against right wall, handles face WEST (opposite to right wall), rotation = 90
-      let rightY = 100;
-      rightRun.forEach((cab) => {
-        const rightX = Math.max(0, roomWidthMm - cab.depthMm);
-        placeCab(cab, rightX, rightY, 0, 90);
-        rightY += cab.widthMm;
-      });
-
-      // Wall units along left and right runs
-      let wLeftY = 100;
-      let wRightY = 100;
-      wallUnits.forEach((cab, idx) => {
-        if (idx % 2 === 0) {
-          placeCab(cab, 0, wLeftY, wallElevZ, 270);
-          wLeftY += cab.widthMm;
-        } else {
-          const rightX = Math.max(0, roomWidthMm - cab.depthMm);
-          placeCab(cab, rightX, wRightY, wallElevZ, 90);
-          wRightY += cab.widthMm;
+        if (!placed && topX + cab.widthMm <= roomWidthMm - 600) {
+          placed = placeOnTopWall(cab, topX, 0);
+          if (placed) topX += cab.widthMm;
+        }
+        if (!placed && bottomX + cab.widthMm <= roomWidthMm - 600) {
+          placed = placeOnBottomWall(cab, bottomX, 0);
+          if (placed) bottomX += cab.widthMm;
         }
       });
       break;
     }
 
     case 'ISLAND': {
-      const perimeterUnits = [];
-      const islandUnits = [];
+      // All components attached to perimeter walls (Top, Left, Right, Bottom) - no middle floor units
+      let topX = 0;
+      let leftY = 600;
+      let rightY = 600;
+      let bottomX = 600;
 
       floorUnits.forEach((cab, idx) => {
+        let placed = false;
         if (cab.cabinetType === 'HOB_BASE' || cab.cabinetType === 'DRAWER_BASE') {
-          islandUnits.push(cab);
-        } else if (islandUnits.length < 2 && idx % 3 === 2) {
-          islandUnits.push(cab);
-        } else {
-          perimeterUnits.push(cab);
+          if (leftY + cab.widthMm <= roomLengthMm) {
+            placed = placeOnLeftWall(cab, leftY, 0);
+            if (placed) leftY += cab.widthMm;
+          }
+        } else if (cab.cabinetType === 'SINK_BASE' || cab.cabinetType === 'TALL') {
+          if (topX + cab.widthMm <= roomWidthMm) {
+            placed = placeOnTopWall(cab, topX, 0);
+            if (placed) topX += cab.widthMm;
+          }
         }
-      });
 
-      // Perimeter Run along Top Wall (Y = 0)
-      // Handles face SOUTH (opposite to top wall), rotation = 0
-      let perimX = 100;
-      perimeterUnits.forEach((cab) => {
-        placeCab(cab, perimX, 0, 0, 0);
-        perimX += cab.widthMm;
-      });
+        if (!placed) {
+          if (idx % 2 === 0) {
+            if (topX + cab.widthMm <= roomWidthMm) {
+              placed = placeOnTopWall(cab, topX, 0);
+              if (placed) topX += cab.widthMm;
+            }
+          } else {
+            if (leftY + cab.widthMm <= roomLengthMm) {
+              placed = placeOnLeftWall(cab, leftY, 0);
+              if (placed) leftY += cab.widthMm;
+            }
+          }
+        }
 
-      // Overhead wall units on perimeter
-      let wallX = 100;
-      wallUnits.forEach((cab) => {
-        placeCab(cab, wallX, 0, wallElevZ, 0);
-        wallX += cab.widthMm;
-      });
-
-      // Center Island (Freestanding in center of room)
-      const islandTotalWidth =
-        islandUnits.reduce((acc, c) => acc + c.widthMm, 0) || 1200;
-      let islandCurX = Math.max(200, Math.round((roomWidthMm - islandTotalWidth) / 2));
-      const islandY = Math.max(1000, Math.round(roomLengthMm * 0.45));
-
-      islandUnits.forEach((cab) => {
-        placeCab(cab, islandCurX, islandY, 0, 0);
-        islandCurX += cab.widthMm;
+        // Spillover to Right, Top, Left, and Bottom perimeter walls
+        if (!placed && rightY + cab.widthMm <= roomLengthMm) {
+          placed = placeOnRightWall(cab, rightY, 0);
+          if (placed) rightY += cab.widthMm;
+        }
+        if (!placed && topX + cab.widthMm <= roomWidthMm) {
+          placed = placeOnTopWall(cab, topX, 0);
+          if (placed) topX += cab.widthMm;
+        }
+        if (!placed && leftY + cab.widthMm <= roomLengthMm) {
+          placed = placeOnLeftWall(cab, leftY, 0);
+          if (placed) leftY += cab.widthMm;
+        }
+        if (!placed && bottomX + cab.widthMm <= roomWidthMm - 600) {
+          placed = placeOnBottomWall(cab, bottomX, 0);
+          if (placed) bottomX += cab.widthMm;
+        }
       });
       break;
     }
@@ -994,17 +1041,175 @@ export const autoArrangeExistingCabinets = (
     default: {
       let curX = 0;
       floorUnits.forEach((cab) => {
-        placeCab(cab, curX, 0, 0, 0);
-        curX += cab.widthMm;
-      });
-      let wallX = 0;
-      wallUnits.forEach((cab) => {
-        placeCab(cab, wallX, 0, wallElevZ, 0);
-        wallX += cab.widthMm;
+        const placed = placeOnTopWall(cab, curX, 0);
+        if (placed) curX += cab.widthMm;
       });
       break;
     }
   }
+
+  // 2. Arrange Overhead Wall Units along perimeter walls
+  switch (layoutType) {
+    case 'STRAIGHT': {
+      let wallX = 0;
+      wallUnits.forEach((cab) => {
+        if (wallX + cab.widthMm <= roomWidthMm) {
+          const placed = placeOnTopWall(cab, wallX, wallElevZ);
+          if (placed) wallX += cab.widthMm;
+        }
+      });
+      break;
+    }
+
+    case 'L_SHAPED':
+    case 'ISLAND': {
+      let wallX = 0;
+      let wallLeftY = 400;
+      let wallRightY = 400;
+      wallUnits.forEach((cab, idx) => {
+        let placed = false;
+        if (idx % 2 === 0) {
+          if (wallX + cab.widthMm <= roomWidthMm) {
+            placed = placeOnTopWall(cab, wallX, wallElevZ);
+            if (placed) wallX += cab.widthMm;
+          }
+        } else {
+          if (wallLeftY + cab.widthMm <= roomLengthMm) {
+            placed = placeOnLeftWall(cab, wallLeftY, wallElevZ);
+            if (placed) wallLeftY += cab.widthMm;
+          }
+        }
+        if (!placed && wallX + cab.widthMm <= roomWidthMm) {
+          placed = placeOnTopWall(cab, wallX, wallElevZ);
+          if (placed) wallX += cab.widthMm;
+        }
+        if (!placed && wallLeftY + cab.widthMm <= roomLengthMm) {
+          placed = placeOnLeftWall(cab, wallLeftY, wallElevZ);
+          if (placed) wallLeftY += cab.widthMm;
+        }
+        if (!placed) {
+          if (wallRightY + cab.widthMm <= roomLengthMm) {
+            placed = placeOnRightWall(cab, wallRightY, wallElevZ);
+            if (placed) wallRightY += cab.widthMm;
+          }
+        }
+      });
+      break;
+    }
+
+    case 'U_SHAPED': {
+      let wallX = 0;
+      let wallLeftY = 400;
+      let wallRightY = 400;
+      wallUnits.forEach((cab, idx) => {
+        let placed = false;
+        const target = idx % 3;
+        if (target === 1) {
+          if (wallX + cab.widthMm <= roomWidthMm) {
+            placed = placeOnTopWall(cab, wallX, wallElevZ);
+            if (placed) wallX += cab.widthMm;
+          }
+        } else if (target === 0) {
+          if (wallLeftY + cab.widthMm <= roomLengthMm) {
+            placed = placeOnLeftWall(cab, wallLeftY, wallElevZ);
+            if (placed) wallLeftY += cab.widthMm;
+          }
+        } else {
+          if (wallRightY + cab.widthMm <= roomLengthMm) {
+            placed = placeOnRightWall(cab, wallRightY, wallElevZ);
+            if (placed) wallRightY += cab.widthMm;
+          }
+        }
+        if (!placed && wallX + cab.widthMm <= roomWidthMm) {
+          placed = placeOnTopWall(cab, wallX, wallElevZ);
+          if (placed) wallX += cab.widthMm;
+        }
+        if (!placed && wallLeftY + cab.widthMm <= roomLengthMm) {
+          placed = placeOnLeftWall(cab, wallLeftY, wallElevZ);
+          if (placed) wallLeftY += cab.widthMm;
+        }
+        if (!placed) {
+          if (wallRightY + cab.widthMm <= roomLengthMm) {
+            placed = placeOnRightWall(cab, wallRightY, wallElevZ);
+            if (placed) wallRightY += cab.widthMm;
+          }
+        }
+      });
+      break;
+    }
+
+    case 'PARALLEL': {
+      let wallLeftY = 100;
+      let wallRightY = 100;
+      wallUnits.forEach((cab, idx) => {
+        let placed = false;
+        if (idx % 2 === 0) {
+          if (wallLeftY + cab.widthMm <= roomLengthMm) {
+            placed = placeOnLeftWall(cab, wallLeftY, wallElevZ);
+            if (placed) wallLeftY += cab.widthMm;
+          }
+        } else {
+          if (wallRightY + cab.widthMm <= roomLengthMm) {
+            placed = placeOnRightWall(cab, wallRightY, wallElevZ);
+            if (placed) wallRightY += cab.widthMm;
+          }
+        }
+        if (!placed && wallLeftY + cab.widthMm <= roomLengthMm) {
+          placed = placeOnLeftWall(cab, wallLeftY, wallElevZ);
+          if (placed) wallLeftY += cab.widthMm;
+        }
+        if (!placed) {
+          if (wallRightY + cab.widthMm <= roomLengthMm) {
+            placed = placeOnRightWall(cab, wallRightY, wallElevZ);
+            if (placed) wallRightY += cab.widthMm;
+          }
+        }
+      });
+      break;
+    }
+
+    default: {
+      let wallX = 0;
+      wallUnits.forEach((cab) => {
+        const placed = placeOnTopWall(cab, wallX, wallElevZ);
+        if (placed) wallX += cab.widthMm;
+      });
+      break;
+    }
+  }
+
+  // 3. Guaranteed Non-Overlapping Fallback for any excess components
+  const placedIds = new Set(arranged.map((c) => c.id));
+  const unplaced = cabinets.filter((c) => !placedIds.has(c.id));
+
+  unplaced.forEach((cab) => {
+    const isWall = cab.cabinetType === 'WALL';
+    const posZ = isWall ? wallElevZ : 0;
+    let placed = false;
+
+    // Search open slots along perimeter walls first
+    for (let x = 0; x <= roomWidthMm - cab.widthMm && !placed; x += 50) {
+      placed = placeOnTopWall(cab, x, posZ);
+    }
+    for (let y = 0; y <= roomLengthMm - cab.widthMm && !placed; y += 50) {
+      placed = placeOnLeftWall(cab, y, posZ);
+    }
+    for (let y = 0; y <= roomLengthMm - cab.widthMm && !placed; y += 50) {
+      placed = placeOnRightWall(cab, y, posZ);
+    }
+    for (let x = 0; x <= roomWidthMm - cab.widthMm && !placed; x += 50) {
+      placed = placeOnBottomWall(cab, x, posZ);
+    }
+
+    // If all walls are full, place in open floor space
+    if (!placed) {
+      for (let y = 0; y <= roomLengthMm - cab.depthMm && !placed; y += 50) {
+        for (let x = 0; x <= roomWidthMm - cab.widthMm && !placed; x += 50) {
+          placed = tryPlaceCab(cab, x, y, posZ, 0);
+        }
+      }
+    }
+  });
 
   return arranged;
 };
