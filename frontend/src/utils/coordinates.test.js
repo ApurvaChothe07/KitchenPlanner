@@ -190,10 +190,11 @@ const userAddedCabinets = [
       assert.strictEqual(cab.rotation, 180, `Cabinet ${cab.id} on Bottom wall in ${layout} must have rotation 180° so handles face into room`);
     }
 
-    // In ISLAND layout: verify all cabinets are attached to perimeter walls (no middle floating units)
+    // In ISLAND layout: verify freestanding center island placement for island units
     if (layout === 'ISLAND') {
-      const isAttachedToWall = cab.posX === 0 || cab.posY === 0 || cab.posX >= 4500 - 650 || cab.posY >= 3600 - 650;
-      assert.ok(isAttachedToWall, `Cabinet ${cab.id} (${cab.cabinetType}) in ISLAND layout must be attached to a perimeter wall, not floating in middle`);
+      if (cab.cabinetType === 'HOB_BASE' || cab.cabinetType === 'DRAWER_BASE') {
+        assert.ok(cab.posY >= 1000, `Island unit ${cab.id} (${cab.cabinetType}) in ISLAND layout should be in freestanding center island`);
+      }
     }
   });
 });
@@ -213,8 +214,11 @@ console.log('✓ Auto-arrange for dynamically added components across all 5 layo
     }
 
     if (layout === 'ISLAND') {
-      const isAttachedToWall = cab.posX === 0 || cab.posY === 0 || cab.posX >= 4500 - 650 || cab.posY >= 3600 - 650;
-      assert.ok(isAttachedToWall, `Starter cabinet ${cab.id} (${cab.cabinetType}) in ISLAND layout must be attached to a perimeter wall, not floating in middle`);
+      if (cab.cabinetType === 'HOB_BASE' || cab.cabinetType === 'DRAWER_BASE') {
+        assert.ok(cab.posY >= 1000, `Starter cabinet ${cab.id} (${cab.cabinetType}) in ISLAND layout should be in freestanding center island`);
+      } else {
+        assert.strictEqual(cab.posY, 0, `Starter cabinet ${cab.id} (${cab.cabinetType}) in ISLAND layout should be on perimeter wall`);
+      }
     }
   });
 });

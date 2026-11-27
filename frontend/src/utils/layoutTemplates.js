@@ -42,9 +42,9 @@ export const LAYOUT_CONFIGS = {
   ISLAND: {
     id: 'ISLAND',
     name: 'Island Kitchen',
-    description: 'Perimeter preparation run with dedicated cooking, prep, and washing zones along perimeter walls.',
-    activeWalls: ['TOP', 'LEFT', 'RIGHT'],
-    badge: 'Luxury & Spacious'
+    description: 'Perimeter preparation run with a freestanding center island for cooking, dining, and social prep.',
+    activeWalls: ['TOP', 'LEFT', 'ISLAND'],
+    badge: 'Luxury & Social'
   }
 };
 
@@ -591,18 +591,17 @@ export const generateLayoutCabinets = (layoutType, roomWidthMm, roomLengthMm, ro
     }
 
     case 'ISLAND': {
-      // Perimeter Run along Back Wall (posY = 0, rotation = 0 -> handles face South into room)
+      // Perimeter Run along Back Wall
       cabinets.push(
         createCab({
           cabinetType: 'TALL',
           widthMm: 600,
           depthMm: 600,
           heightMm: 2100,
-          posX: 600,
+          posX: 200,
           posY: 0,
           finishColor: '#1e293b',
-          notes: 'Integrated refrigerator / oven tall unit',
-          rotation: 0
+          notes: 'Integrated refrigerator / oven tall unit'
         })
       );
       cabinets.push(
@@ -611,10 +610,9 @@ export const generateLayoutCabinets = (layoutType, roomWidthMm, roomLengthMm, ro
           widthMm: 600,
           depthMm: 600,
           heightMm: 860,
-          posX: 1200,
+          posX: 800,
           posY: 0,
-          finishColor: '#38bdf8',
-          rotation: 0
+          finishColor: '#38bdf8'
         })
       );
       cabinets.push(
@@ -623,11 +621,10 @@ export const generateLayoutCabinets = (layoutType, roomWidthMm, roomLengthMm, ro
           widthMm: 600,
           depthMm: 350,
           heightMm: 720,
-          posX: 1200,
+          posX: 800,
           posY: 0,
           posZ: 1450,
-          finishColor: '#94a3b8',
-          rotation: 0
+          finishColor: '#94a3b8'
         })
       );
       cabinets.push(
@@ -636,10 +633,9 @@ export const generateLayoutCabinets = (layoutType, roomWidthMm, roomLengthMm, ro
           widthMm: 900,
           depthMm: 600,
           heightMm: 860,
-          posX: 1800,
+          posX: 1400,
           posY: 0,
-          finishColor: '#0284c7',
-          rotation: 0
+          finishColor: '#0284c7'
         })
       );
       cabinets.push(
@@ -648,40 +644,38 @@ export const generateLayoutCabinets = (layoutType, roomWidthMm, roomLengthMm, ro
           widthMm: 900,
           depthMm: 350,
           heightMm: 720,
-          posX: 1800,
+          posX: 1400,
           posY: 0,
           posZ: 1450,
-          finishColor: '#cbd5e1',
-          rotation: 0
+          finishColor: '#cbd5e1'
         })
       );
-      if (2700 + 600 <= roomWidthMm) {
-        cabinets.push(
-          createCab({
-            cabinetType: 'BASE',
-            widthMm: 600,
-            depthMm: 600,
-            heightMm: 860,
-            posX: 2700,
-            posY: 0,
-            finishColor: '#38bdf8',
-            rotation: 0
-          })
-        );
-      }
+      cabinets.push(
+        createCab({
+          cabinetType: 'BASE',
+          widthMm: 600,
+          depthMm: 600,
+          heightMm: 860,
+          posX: 2300,
+          posY: 0,
+          finishColor: '#38bdf8'
+        })
+      );
 
-      // Left Wall Run (Cooking & Drawer Storage attached to Left Wall: posX = 0, rotation = 270 -> handles face East into room)
+      // Freestanding Center Island (placed in middle of floor)
+      const islandX = Math.max(600, Math.round((roomWidthMm - 1500) / 2));
+      const islandY = Math.max(1200, Math.round(roomLengthMm * 0.45));
+
       cabinets.push(
         createCab({
           cabinetType: 'HOB_BASE',
           widthMm: 900,
           depthMm: 600,
           heightMm: 860,
-          posX: 0,
-          posY: 600,
+          posX: islandX,
+          posY: islandY,
           finishColor: '#f97316',
-          notes: 'Hob cooktop station',
-          rotation: 270
+          notes: 'Center island cooktop station'
         })
       );
       cabinets.push(
@@ -690,11 +684,10 @@ export const generateLayoutCabinets = (layoutType, roomWidthMm, roomLengthMm, ro
           widthMm: 600,
           depthMm: 600,
           heightMm: 860,
-          posX: 0,
-          posY: 1500,
+          posX: islandX + 900,
+          posY: islandY,
           finishColor: '#64748b',
-          notes: 'Island deep drawer storage',
-          rotation: 270
+          notes: 'Island deep drawer storage'
         })
       );
       break;
@@ -983,57 +976,55 @@ export const autoArrangeExistingCabinets = (
     }
 
     case 'ISLAND': {
-      // All components attached to perimeter walls (Top, Left, Right, Bottom) - no middle floor units
-      let topX = 0;
+      const perimeterUnits = [];
+      const islandUnits = [];
+
+      floorUnits.forEach((cab, idx) => {
+        if (cab.cabinetType === 'HOB_BASE' || cab.cabinetType === 'DRAWER_BASE') {
+          islandUnits.push(cab);
+        } else if (islandUnits.length < 2 && idx % 3 === 2) {
+          islandUnits.push(cab);
+        } else {
+          perimeterUnits.push(cab);
+        }
+      });
+
+      // Perimeter Run along Top Wall (Y = 0)
+      // Handles face SOUTH (opposite to top wall), rotation = 0
+      let perimX = 100;
       let leftY = 600;
       let rightY = 600;
       let bottomX = 600;
 
-      floorUnits.forEach((cab, idx) => {
+      perimeterUnits.forEach((cab) => {
         let placed = false;
-        if (cab.cabinetType === 'HOB_BASE' || cab.cabinetType === 'DRAWER_BASE') {
-          if (leftY + cab.widthMm <= roomLengthMm) {
-            placed = placeOnLeftWall(cab, leftY, 0);
-            if (placed) leftY += cab.widthMm;
-          }
-        } else if (cab.cabinetType === 'SINK_BASE' || cab.cabinetType === 'TALL') {
-          if (topX + cab.widthMm <= roomWidthMm) {
-            placed = placeOnTopWall(cab, topX, 0);
-            if (placed) topX += cab.widthMm;
-          }
-        }
-
-        if (!placed) {
-          if (idx % 2 === 0) {
-            if (topX + cab.widthMm <= roomWidthMm) {
-              placed = placeOnTopWall(cab, topX, 0);
-              if (placed) topX += cab.widthMm;
-            }
-          } else {
-            if (leftY + cab.widthMm <= roomLengthMm) {
-              placed = placeOnLeftWall(cab, leftY, 0);
-              if (placed) leftY += cab.widthMm;
-            }
-          }
-        }
-
-        // Spillover to Right, Top, Left, and Bottom perimeter walls
-        if (!placed && rightY + cab.widthMm <= roomLengthMm) {
-          placed = placeOnRightWall(cab, rightY, 0);
-          if (placed) rightY += cab.widthMm;
-        }
-        if (!placed && topX + cab.widthMm <= roomWidthMm) {
-          placed = placeOnTopWall(cab, topX, 0);
-          if (placed) topX += cab.widthMm;
+        if (perimX + cab.widthMm <= roomWidthMm) {
+          placed = placeOnTopWall(cab, perimX, 0);
+          if (placed) perimX += cab.widthMm;
         }
         if (!placed && leftY + cab.widthMm <= roomLengthMm) {
           placed = placeOnLeftWall(cab, leftY, 0);
           if (placed) leftY += cab.widthMm;
         }
+        if (!placed && rightY + cab.widthMm <= roomLengthMm) {
+          placed = placeOnRightWall(cab, rightY, 0);
+          if (placed) rightY += cab.widthMm;
+        }
         if (!placed && bottomX + cab.widthMm <= roomWidthMm - 600) {
           placed = placeOnBottomWall(cab, bottomX, 0);
           if (placed) bottomX += cab.widthMm;
         }
+      });
+
+      // Freestanding Center Island (placed in middle area of floor)
+      const islandTotalWidth =
+        islandUnits.reduce((acc, c) => acc + c.widthMm, 0) || 1200;
+      let islandCurX = Math.max(200, Math.round((roomWidthMm - islandTotalWidth) / 2));
+      const islandY = Math.max(1000, Math.round(roomLengthMm * 0.45));
+
+      islandUnits.forEach((cab) => {
+        const placed = tryPlaceCab(cab, islandCurX, islandY, 0, 0);
+        if (placed) islandCurX += cab.widthMm;
       });
       break;
     }
@@ -1061,8 +1052,7 @@ export const autoArrangeExistingCabinets = (
       break;
     }
 
-    case 'L_SHAPED':
-    case 'ISLAND': {
+    case 'L_SHAPED': {
       let wallX = 0;
       let wallLeftY = 400;
       let wallRightY = 400;
@@ -1092,6 +1082,17 @@ export const autoArrangeExistingCabinets = (
             placed = placeOnRightWall(cab, wallRightY, wallElevZ);
             if (placed) wallRightY += cab.widthMm;
           }
+        }
+      });
+      break;
+    }
+
+    case 'ISLAND': {
+      let wallX = 100;
+      wallUnits.forEach((cab) => {
+        if (wallX + cab.widthMm <= roomWidthMm) {
+          const placed = placeOnTopWall(cab, wallX, wallElevZ);
+          if (placed) wallX += cab.widthMm;
         }
       });
       break;
