@@ -14,6 +14,11 @@ import { generateLayoutCabinets, autoArrangeExistingCabinets } from '../../utils
 import { RealisticVisualizer } from '../studio/RealisticVisualizer';
 import { AlertCircle } from 'lucide-react';
 
+let tempCabinetIdCounter = 1;
+const generateUniqueTempId = () => {
+  return -Date.now() * 1000 - (tempCabinetIdCounter++ % 1000);
+};
+
 export const KitchenEditor = ({
   project,
   initialDesign,
@@ -159,8 +164,8 @@ export const KitchenEditor = ({
     const posX = Math.min(100, Math.max(0, design.roomWidthMm - catalogItem.widthMm));
     const posY = Math.min(100, Math.max(0, design.roomLengthMm - catalogItem.depthMm));
 
-    // Temporary negative ID for locally created items before database persistence
-    const tempId = -Date.now();
+    // Temporary unique negative ID for locally created items before database persistence
+    const tempId = generateUniqueTempId();
 
     const newCabinet = {
       id: tempId,
@@ -230,7 +235,7 @@ export const KitchenEditor = ({
 
   // Cabinet Duplicate Handler
   const handleDuplicateCabinet = (cab) => {
-    const tempId = -Date.now();
+    const tempId = generateUniqueTempId();
     const duplicated = {
       ...cab,
       id: tempId,

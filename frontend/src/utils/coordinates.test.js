@@ -258,4 +258,31 @@ const extraCabinetsToTest = [
 });
 console.log('✓ Zero-collision guarantee for auto-arrange verified across all 5 layout shapes with dynamic user components');
 
+// 11. Edge-Case Verification: Cabinets added with identical or undefined IDs
+const trickyCabinets = [
+  { id: undefined, cabinetType: 'TALL', widthMm: 600, depthMm: 600, heightMm: 2100, posX: 50, posY: 50 },
+  { id: undefined, cabinetType: 'WALL', widthMm: 600, depthMm: 350, heightMm: 720, posZ: 1450, posX: 50, posY: 50 },
+  { id: -999, cabinetType: 'BASE', widthMm: 600, depthMm: 600, heightMm: 860, posX: 50, posY: 50 },
+  { id: -999, cabinetType: 'WALL', widthMm: 600, depthMm: 350, heightMm: 720, posZ: 1450, posX: 50, posY: 50 },
+  { id: 'same', cabinetType: 'DRAWER_BASE', widthMm: 600, depthMm: 600, heightMm: 860, posX: 50, posY: 50 },
+  { id: 'same', cabinetType: 'HOB_BASE', widthMm: 900, depthMm: 600, heightMm: 860, posX: 50, posY: 50 }
+];
+
+['STRAIGHT', 'L_SHAPED', 'U_SHAPED', 'PARALLEL', 'ISLAND'].forEach((layout) => {
+  const arranged = autoArrangeExistingCabinets(trickyCabinets, layout, 4500, 3600, 2800);
+  assert.strictEqual(arranged.length, trickyCabinets.length, `Tricky cabinets must all be preserved in ${layout}`);
+
+  for (let i = 0; i < arranged.length; i++) {
+    for (let j = i + 1; j < arranged.length; j++) {
+      const colliding = isCabinetColliding(arranged[i], arranged[j]);
+      assert.strictEqual(
+        colliding,
+        false,
+        `Tricky Cabinet ${i} (${arranged[i].cabinetType}) and Cabinet ${j} (${arranged[j].cabinetType}) must NOT overlap in ${layout}`
+      );
+    }
+  }
+});
+console.log('✓ Edge-case identical and undefined ID cabinet non-overlap verified across all layouts');
+
 console.log('\nALL 2D AND 3D COORDINATE TESTS PASSED SUCCESSFULLY!');

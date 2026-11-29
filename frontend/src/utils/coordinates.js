@@ -35,7 +35,8 @@ export const clampWithinRoom = (posX, posY, widthMm, depthMm, roomWidthMm, roomL
  * Takes cabinet rotation into account for effective footprint.
  */
 export const isCabinetColliding = (cabA, cabB) => {
-  if (cabA.id === cabB.id) return false;
+  // If exact same object instance in memory, do not collide with self
+  if (cabA === cabB) return false;
 
   // Vertical elevation check:
   // If vertical ranges do not overlap (e.g. overhead wall cabinet above standard base cabinet), no collision
@@ -74,7 +75,11 @@ export const isCabinetColliding = (cabA, cabB) => {
 
 // Check if a target cabinet collides with any other cabinet in the design
 export const findCollisions = (targetCabinet, allCabinets) => {
-  return allCabinets.filter(other => isCabinetColliding(targetCabinet, other));
+  return allCabinets.filter(other => {
+    if (other === targetCabinet) return false;
+    if (targetCabinet.id != null && other.id != null && targetCabinet.id === other.id) return false;
+    return isCabinetColliding(targetCabinet, other);
+  });
 };
 
 /**

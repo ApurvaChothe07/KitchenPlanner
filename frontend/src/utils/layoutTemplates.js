@@ -53,7 +53,7 @@ export const LAYOUT_CONFIGS = {
  */
 export const generateLayoutCabinets = (layoutType, roomWidthMm, roomLengthMm, roomHeightMm) => {
   const cabinets = [];
-  let tempId = -Date.now();
+  let tempId = -Date.now() * 1000 - Math.floor(Math.random() * 1000);
 
   const createCab = (data) => {
     tempId -= 1;
@@ -744,6 +744,7 @@ export const autoArrangeExistingCabinets = (
 
   const wallElevZ = Math.min(1450, Math.max(1200, roomHeightMm - 1350));
   const arranged = [];
+  const placedSet = new Set();
 
   // Helper to place a cabinet and strictly guarantee no overlap
   const tryPlaceCab = (cab, posX, posY, posZ = 0, rotation = 0) => {
@@ -765,44 +766,97 @@ export const autoArrangeExistingCabinets = (
       rotation: rotation
     };
 
-    // Check collision with already arranged units
+    // Check collision with already arranged units (using strict geometric 3D bounding boxes)
     const hasCollision = arranged.some((other) => isCabinetColliding(candidate, other));
     if (!hasCollision) {
       arranged.push(candidate);
+      placedSet.add(cab);
       return true;
     }
     return false;
   };
 
-  // Helper methods to place on specific walls (handles face opposite to walls)
-  const placeOnTopWall = (cab, curX, posZ = 0) => {
-    const maxX = roomWidthMm - cab.widthMm;
-    let x = Math.min(curX, maxX);
-    x = Math.max(0, Math.round(x / 50) * 50);
-    return tryPlaceCab(cab, x, 0, posZ, 0);
+  // Helper methods to scan and place along specific walls (handles face opposite to walls)
+  // Top Wall: Y = 0, rotation = 0 (handles face South into room)
+  const placeOnTopWall = (cab, startX = 0, posZ = 0) => {
+    const effW = cab.widthMm;
+    const maxX = roomWidthMm - effW;
+    const beginX = Math.max(0, Math.min(Math.round(startX / 50) * 50, maxX));
+    for (let x = beginX; x <= maxX; x += 50) {
+      if (tryPlaceCab(cab, x, 0, posZ, 0)) {
+        return x + effW;
+      }
+    }
+    if (beginX > 0) {
+      for (let x = 0; x < beginX; x += 50) {
+        if (tryPlaceCab(cab, x, 0, posZ, 0)) {
+          return x + effW;
+        }
+      }
+    }
+    return -1;
   };
 
-  const placeOnLeftWall = (cab, curY, posZ = 0) => {
-    const maxY = roomLengthMm - cab.widthMm;
-    let y = Math.min(curY, maxY);
-    y = Math.max(0, Math.round(y / 50) * 50);
-    return tryPlaceCab(cab, 0, y, posZ, 270);
+  // Left Wall: X = 0, rotation = 270 (handles face East into room)
+  const placeOnLeftWall = (cab, startY = 0, posZ = 0) => {
+    const effD = cab.widthMm;
+    const maxY = roomLengthMm - effD;
+    const beginY = Math.max(0, Math.min(Math.round(startY / 50) * 50, maxY));
+    for (let y = beginY; y <= maxY; y += 50) {
+      if (tryPlaceCab(cab, 0, y, posZ, 270)) {
+        return y + effD;
+      }
+    }
+    if (beginY > 0) {
+      for (let y = 0; y < beginY; y += 50) {
+        if (tryPlaceCab(cab, 0, y, posZ, 270)) {
+          return y + effD;
+        }
+      }
+    }
+    return -1;
   };
 
-  const placeOnRightWall = (cab, curY, posZ = 0) => {
+  // Right Wall: X = roomWidthMm - cab.depthMm, rotation = 90 (handles face West into room)
+  const placeOnRightWall = (cab, startY = 0, posZ = 0) => {
     const rightX = Math.max(0, roomWidthMm - cab.depthMm);
-    const maxY = roomLengthMm - cab.widthMm;
-    let y = Math.min(curY, maxY);
-    y = Math.max(0, Math.round(y / 50) * 50);
-    return tryPlaceCab(cab, rightX, y, posZ, 90);
+    const effD = cab.widthMm;
+    const maxY = roomLengthMm - effD;
+    const beginY = Math.max(0, Math.min(Math.round(startY / 50) * 50, maxY));
+    for (let y = beginY; y <= maxY; y += 50) {
+      if (tryPlaceCab(cab, rightX, y, posZ, 90)) {
+        return y + effD;
+      }
+    }
+    if (beginY > 0) {
+      for (let y = 0; y < beginY; y += 50) {
+        if (tryPlaceCab(cab, rightX, y, posZ, 90)) {
+          return y + effD;
+        }
+      }
+    }
+    return -1;
   };
 
-  const placeOnBottomWall = (cab, curX, posZ = 0) => {
+  // Bottom Wall: Y = roomLengthMm - cab.depthMm, rotation = 180 (handles face North into room)
+  const placeOnBottomWall = (cab, startX = 0, posZ = 0) => {
     const bottomY = Math.max(0, roomLengthMm - cab.depthMm);
-    const maxX = roomWidthMm - cab.widthMm;
-    let x = Math.min(curX, maxX);
-    x = Math.max(0, Math.round(x / 50) * 50);
-    return tryPlaceCab(cab, x, bottomY, posZ, 180);
+    const effW = cab.widthMm;
+    const maxX = roomWidthMm - effW;
+    const beginX = Math.max(0, Math.min(Math.round(startX / 50) * 50, maxX));
+    for (let x = beginX; x <= maxX; x += 50) {
+      if (tryPlaceCab(cab, x, bottomY, posZ, 180)) {
+        return x + effW;
+      }
+    }
+    if (beginX > 0) {
+      for (let x = 0; x < beginX; x += 50) {
+        if (tryPlaceCab(cab, x, bottomY, posZ, 180)) {
+          return x + effW;
+        }
+      }
+    }
+    return -1;
   };
 
   // Combine floor units in ergonomic sequence:
@@ -823,20 +877,12 @@ export const autoArrangeExistingCabinets = (
       let bottomX = 0;
 
       floorUnits.forEach((cab) => {
-        if (curX + cab.widthMm <= roomWidthMm) {
-          const placed = placeOnTopWall(cab, curX, 0);
-          if (placed) curX += cab.widthMm;
-          else {
-            if (bottomX + cab.widthMm <= roomWidthMm) {
-              const pBot = placeOnBottomWall(cab, bottomX, 0);
-              if (pBot) bottomX += cab.widthMm;
-            }
-          }
+        let res = placeOnTopWall(cab, curX, 0);
+        if (res !== -1) {
+          curX = res;
         } else {
-          if (bottomX + cab.widthMm <= roomWidthMm) {
-            const placed = placeOnBottomWall(cab, bottomX, 0);
-            if (placed) bottomX += cab.widthMm;
-          }
+          let bRes = placeOnBottomWall(cab, bottomX, 0);
+          if (bRes !== -1) bottomX = bRes;
         }
       });
       break;
@@ -853,33 +899,44 @@ export const autoArrangeExistingCabinets = (
         const preferTop = cab.cabinetType === 'SINK_BASE' || (idx % 2 === 0);
 
         if (preferTop) {
-          if (topX + cab.widthMm <= roomWidthMm) {
-            placed = placeOnTopWall(cab, topX, 0);
-            if (placed) topX += cab.widthMm;
-          }
-          if (!placed && leftY + cab.widthMm <= roomLengthMm) {
-            placed = placeOnLeftWall(cab, leftY, 0);
-            if (placed) leftY += cab.widthMm;
+          let res = placeOnTopWall(cab, topX, 0);
+          if (res !== -1) {
+            topX = res;
+            placed = true;
+          } else {
+            let lRes = placeOnLeftWall(cab, leftY, 0);
+            if (lRes !== -1) {
+              leftY = lRes;
+              placed = true;
+            }
           }
         } else {
-          if (leftY + cab.widthMm <= roomLengthMm) {
-            placed = placeOnLeftWall(cab, leftY, 0);
-            if (placed) leftY += cab.widthMm;
-          }
-          if (!placed && topX + cab.widthMm <= roomWidthMm) {
-            placed = placeOnTopWall(cab, topX, 0);
-            if (placed) topX += cab.widthMm;
+          let lRes = placeOnLeftWall(cab, leftY, 0);
+          if (lRes !== -1) {
+            leftY = lRes;
+            placed = true;
+          } else {
+            let res = placeOnTopWall(cab, topX, 0);
+            if (res !== -1) {
+              topX = res;
+              placed = true;
+            }
           }
         }
 
         // Spillover to opposite walls if active walls full
-        if (!placed && rightY + cab.widthMm <= roomLengthMm) {
-          placed = placeOnRightWall(cab, rightY, 0);
-          if (placed) rightY += cab.widthMm;
-        }
-        if (!placed && bottomX + cab.widthMm <= roomWidthMm - 600) {
-          placed = placeOnBottomWall(cab, bottomX, 0);
-          if (placed) bottomX += cab.widthMm;
+        if (!placed) {
+          let rRes = placeOnRightWall(cab, rightY, 0);
+          if (rRes !== -1) {
+            rightY = rRes;
+            placed = true;
+          } else {
+            let bRes = placeOnBottomWall(cab, bottomX, 0);
+            if (bRes !== -1) {
+              bottomX = bRes;
+              placed = true;
+            }
+          }
         }
       });
       break;
@@ -896,38 +953,50 @@ export const autoArrangeExistingCabinets = (
         const target = idx % 3;
 
         if (target === 1 || cab.cabinetType === 'SINK_BASE') {
-          if (topX + cab.widthMm <= roomWidthMm) {
-            placed = placeOnTopWall(cab, topX, 0);
-            if (placed) topX += cab.widthMm;
+          let res = placeOnTopWall(cab, topX, 0);
+          if (res !== -1) {
+            topX = res;
+            placed = true;
           }
         } else if (target === 0) {
-          if (leftY + cab.widthMm <= roomLengthMm) {
-            placed = placeOnLeftWall(cab, leftY, 0);
-            if (placed) leftY += cab.widthMm;
+          let lRes = placeOnLeftWall(cab, leftY, 0);
+          if (lRes !== -1) {
+            leftY = lRes;
+            placed = true;
           }
         } else {
-          if (rightY + cab.widthMm <= roomLengthMm) {
-            placed = placeOnRightWall(cab, rightY, 0);
-            if (placed) rightY += cab.widthMm;
+          let rRes = placeOnRightWall(cab, rightY, 0);
+          if (rRes !== -1) {
+            rightY = rRes;
+            placed = true;
           }
         }
 
         // Spillover across active walls
-        if (!placed && topX + cab.widthMm <= roomWidthMm) {
-          placed = placeOnTopWall(cab, topX, 0);
-          if (placed) topX += cab.widthMm;
-        }
-        if (!placed && leftY + cab.widthMm <= roomLengthMm) {
-          placed = placeOnLeftWall(cab, leftY, 0);
-          if (placed) leftY += cab.widthMm;
-        }
-        if (!placed && rightY + cab.widthMm <= roomLengthMm) {
-          placed = placeOnRightWall(cab, rightY, 0);
-          if (placed) rightY += cab.widthMm;
-        }
-        if (!placed && bottomX + cab.widthMm <= roomWidthMm - 600) {
-          placed = placeOnBottomWall(cab, bottomX, 0);
-          if (placed) bottomX += cab.widthMm;
+        if (!placed) {
+          let res = placeOnTopWall(cab, topX, 0);
+          if (res !== -1) {
+            topX = res;
+            placed = true;
+          } else {
+            let lRes = placeOnLeftWall(cab, leftY, 0);
+            if (lRes !== -1) {
+              leftY = lRes;
+              placed = true;
+            } else {
+              let rRes = placeOnRightWall(cab, rightY, 0);
+              if (rRes !== -1) {
+                rightY = rRes;
+                placed = true;
+              } else {
+                let bRes = placeOnBottomWall(cab, bottomX, 0);
+                if (bRes !== -1) {
+                  bottomX = bRes;
+                  placed = true;
+                }
+              }
+            }
+          }
         }
       });
       break;
@@ -944,32 +1013,43 @@ export const autoArrangeExistingCabinets = (
         const preferLeft = (cab.cabinetType === 'SINK_BASE') || (idx % 2 === 0);
 
         if (preferLeft) {
-          if (leftY + cab.widthMm <= roomLengthMm) {
-            placed = placeOnLeftWall(cab, leftY, 0);
-            if (placed) leftY += cab.widthMm;
-          }
-          if (!placed && rightY + cab.widthMm <= roomLengthMm) {
-            placed = placeOnRightWall(cab, rightY, 0);
-            if (placed) rightY += cab.widthMm;
+          let lRes = placeOnLeftWall(cab, leftY, 0);
+          if (lRes !== -1) {
+            leftY = lRes;
+            placed = true;
+          } else {
+            let rRes = placeOnRightWall(cab, rightY, 0);
+            if (rRes !== -1) {
+              rightY = rRes;
+              placed = true;
+            }
           }
         } else {
-          if (rightY + cab.widthMm <= roomLengthMm) {
-            placed = placeOnRightWall(cab, rightY, 0);
-            if (placed) rightY += cab.widthMm;
-          }
-          if (!placed && leftY + cab.widthMm <= roomLengthMm) {
-            placed = placeOnLeftWall(cab, leftY, 0);
-            if (placed) leftY += cab.widthMm;
+          let rRes = placeOnRightWall(cab, rightY, 0);
+          if (rRes !== -1) {
+            rightY = rRes;
+            placed = true;
+          } else {
+            let lRes = placeOnLeftWall(cab, leftY, 0);
+            if (lRes !== -1) {
+              leftY = lRes;
+              placed = true;
+            }
           }
         }
 
-        if (!placed && topX + cab.widthMm <= roomWidthMm - 600) {
-          placed = placeOnTopWall(cab, topX, 0);
-          if (placed) topX += cab.widthMm;
-        }
-        if (!placed && bottomX + cab.widthMm <= roomWidthMm - 600) {
-          placed = placeOnBottomWall(cab, bottomX, 0);
-          if (placed) bottomX += cab.widthMm;
+        if (!placed) {
+          let res = placeOnTopWall(cab, topX, 0);
+          if (res !== -1) {
+            topX = res;
+            placed = true;
+          } else {
+            let bRes = placeOnBottomWall(cab, bottomX, 0);
+            if (bRes !== -1) {
+              bottomX = bRes;
+              placed = true;
+            }
+          }
         }
       });
       break;
@@ -978,12 +1058,17 @@ export const autoArrangeExistingCabinets = (
     case 'ISLAND': {
       const perimeterUnits = [];
       const islandUnits = [];
+      const maxIslandWidth = Math.max(600, roomWidthMm - 1800);
+      let islandCurrentWidth = 0;
 
-      floorUnits.forEach((cab, idx) => {
-        if (cab.cabinetType === 'HOB_BASE' || cab.cabinetType === 'DRAWER_BASE') {
+      floorUnits.forEach((cab) => {
+        if (
+          (cab.cabinetType === 'HOB_BASE' || cab.cabinetType === 'DRAWER_BASE') &&
+          islandUnits.length < 3 &&
+          islandCurrentWidth + cab.widthMm <= maxIslandWidth
+        ) {
           islandUnits.push(cab);
-        } else if (islandUnits.length < 2 && idx % 3 === 2) {
-          islandUnits.push(cab);
+          islandCurrentWidth += cab.widthMm;
         } else {
           perimeterUnits.push(cab);
         }
@@ -997,30 +1082,28 @@ export const autoArrangeExistingCabinets = (
       let bottomX = 600;
 
       perimeterUnits.forEach((cab) => {
-        let placed = false;
-        if (perimX + cab.widthMm <= roomWidthMm) {
-          placed = placeOnTopWall(cab, perimX, 0);
-          if (placed) perimX += cab.widthMm;
-        }
-        if (!placed && leftY + cab.widthMm <= roomLengthMm) {
-          placed = placeOnLeftWall(cab, leftY, 0);
-          if (placed) leftY += cab.widthMm;
-        }
-        if (!placed && rightY + cab.widthMm <= roomLengthMm) {
-          placed = placeOnRightWall(cab, rightY, 0);
-          if (placed) rightY += cab.widthMm;
-        }
-        if (!placed && bottomX + cab.widthMm <= roomWidthMm - 600) {
-          placed = placeOnBottomWall(cab, bottomX, 0);
-          if (placed) bottomX += cab.widthMm;
+        let res = placeOnTopWall(cab, perimX, 0);
+        if (res !== -1) {
+          perimX = res;
+        } else {
+          let lRes = placeOnLeftWall(cab, leftY, 0);
+          if (lRes !== -1) {
+            leftY = lRes;
+          } else {
+            let rRes = placeOnRightWall(cab, rightY, 0);
+            if (rRes !== -1) {
+              rightY = rRes;
+            } else {
+              let bRes = placeOnBottomWall(cab, bottomX, 0);
+              if (bRes !== -1) bottomX = bRes;
+            }
+          }
         }
       });
 
       // Freestanding Center Island (placed in middle area of floor)
-      const islandTotalWidth =
-        islandUnits.reduce((acc, c) => acc + c.widthMm, 0) || 1200;
-      let islandCurX = Math.max(200, Math.round((roomWidthMm - islandTotalWidth) / 2));
-      const islandY = Math.max(1000, Math.round(roomLengthMm * 0.45));
+      let islandCurX = Math.max(900, Math.round((roomWidthMm - islandCurrentWidth) / 2));
+      const islandY = Math.max(1200, Math.round(roomLengthMm * 0.45));
 
       islandUnits.forEach((cab) => {
         const placed = tryPlaceCab(cab, islandCurX, islandY, 0, 0);
@@ -1032,8 +1115,8 @@ export const autoArrangeExistingCabinets = (
     default: {
       let curX = 0;
       floorUnits.forEach((cab) => {
-        const placed = placeOnTopWall(cab, curX, 0);
-        if (placed) curX += cab.widthMm;
+        let res = placeOnTopWall(cab, curX, 0);
+        if (res !== -1) curX = res;
       });
       break;
     }
@@ -1043,44 +1126,56 @@ export const autoArrangeExistingCabinets = (
   switch (layoutType) {
     case 'STRAIGHT': {
       let wallX = 0;
+      let wallBotX = 0;
       wallUnits.forEach((cab) => {
-        if (wallX + cab.widthMm <= roomWidthMm) {
-          const placed = placeOnTopWall(cab, wallX, wallElevZ);
-          if (placed) wallX += cab.widthMm;
+        let res = placeOnTopWall(cab, wallX, wallElevZ);
+        if (res !== -1) {
+          wallX = res;
+        } else {
+          let bRes = placeOnBottomWall(cab, wallBotX, wallElevZ);
+          if (bRes !== -1) wallBotX = bRes;
         }
       });
       break;
     }
 
     case 'L_SHAPED': {
-      let wallX = 0;
+      let wallTopX = 0;
       let wallLeftY = 400;
       let wallRightY = 400;
+
       wallUnits.forEach((cab, idx) => {
         let placed = false;
         if (idx % 2 === 0) {
-          if (wallX + cab.widthMm <= roomWidthMm) {
-            placed = placeOnTopWall(cab, wallX, wallElevZ);
-            if (placed) wallX += cab.widthMm;
+          let res = placeOnTopWall(cab, wallTopX, wallElevZ);
+          if (res !== -1) {
+            wallTopX = res;
+            placed = true;
+          } else {
+            let lRes = placeOnLeftWall(cab, wallLeftY, wallElevZ);
+            if (lRes !== -1) {
+              wallLeftY = lRes;
+              placed = true;
+            }
           }
         } else {
-          if (wallLeftY + cab.widthMm <= roomLengthMm) {
-            placed = placeOnLeftWall(cab, wallLeftY, wallElevZ);
-            if (placed) wallLeftY += cab.widthMm;
+          let lRes = placeOnLeftWall(cab, wallLeftY, wallElevZ);
+          if (lRes !== -1) {
+            wallLeftY = lRes;
+            placed = true;
+          } else {
+            let res = placeOnTopWall(cab, wallTopX, wallElevZ);
+            if (res !== -1) {
+              wallTopX = res;
+              placed = true;
+            }
           }
         }
-        if (!placed && wallX + cab.widthMm <= roomWidthMm) {
-          placed = placeOnTopWall(cab, wallX, wallElevZ);
-          if (placed) wallX += cab.widthMm;
-        }
-        if (!placed && wallLeftY + cab.widthMm <= roomLengthMm) {
-          placed = placeOnLeftWall(cab, wallLeftY, wallElevZ);
-          if (placed) wallLeftY += cab.widthMm;
-        }
         if (!placed) {
-          if (wallRightY + cab.widthMm <= roomLengthMm) {
-            placed = placeOnRightWall(cab, wallRightY, wallElevZ);
-            if (placed) wallRightY += cab.widthMm;
+          let rRes = placeOnRightWall(cab, wallRightY, wallElevZ);
+          if (rRes !== -1) {
+            wallRightY = rRes;
+            placed = true;
           }
         }
       });
@@ -1090,49 +1185,65 @@ export const autoArrangeExistingCabinets = (
     case 'ISLAND': {
       let wallX = 100;
       wallUnits.forEach((cab) => {
-        if (wallX + cab.widthMm <= roomWidthMm) {
-          const placed = placeOnTopWall(cab, wallX, wallElevZ);
-          if (placed) wallX += cab.widthMm;
+        let res = placeOnTopWall(cab, wallX, wallElevZ);
+        if (res !== -1) {
+          wallX = res;
+        } else {
+          let lRes = placeOnLeftWall(cab, 400, wallElevZ);
+          if (lRes !== -1) {
+            // placed on left wall
+          } else {
+            placeOnRightWall(cab, 400, wallElevZ);
+          }
         }
       });
       break;
     }
 
     case 'U_SHAPED': {
-      let wallX = 0;
+      let wallTopX = 0;
       let wallLeftY = 400;
       let wallRightY = 400;
+
       wallUnits.forEach((cab, idx) => {
         let placed = false;
         const target = idx % 3;
         if (target === 1) {
-          if (wallX + cab.widthMm <= roomWidthMm) {
-            placed = placeOnTopWall(cab, wallX, wallElevZ);
-            if (placed) wallX += cab.widthMm;
+          let res = placeOnTopWall(cab, wallTopX, wallElevZ);
+          if (res !== -1) {
+            wallTopX = res;
+            placed = true;
           }
         } else if (target === 0) {
-          if (wallLeftY + cab.widthMm <= roomLengthMm) {
-            placed = placeOnLeftWall(cab, wallLeftY, wallElevZ);
-            if (placed) wallLeftY += cab.widthMm;
+          let lRes = placeOnLeftWall(cab, wallLeftY, wallElevZ);
+          if (lRes !== -1) {
+            wallLeftY = lRes;
+            placed = true;
           }
         } else {
-          if (wallRightY + cab.widthMm <= roomLengthMm) {
-            placed = placeOnRightWall(cab, wallRightY, wallElevZ);
-            if (placed) wallRightY += cab.widthMm;
+          let rRes = placeOnRightWall(cab, wallRightY, wallElevZ);
+          if (rRes !== -1) {
+            wallRightY = rRes;
+            placed = true;
           }
         }
-        if (!placed && wallX + cab.widthMm <= roomWidthMm) {
-          placed = placeOnTopWall(cab, wallX, wallElevZ);
-          if (placed) wallX += cab.widthMm;
-        }
-        if (!placed && wallLeftY + cab.widthMm <= roomLengthMm) {
-          placed = placeOnLeftWall(cab, wallLeftY, wallElevZ);
-          if (placed) wallLeftY += cab.widthMm;
-        }
         if (!placed) {
-          if (wallRightY + cab.widthMm <= roomLengthMm) {
-            placed = placeOnRightWall(cab, wallRightY, wallElevZ);
-            if (placed) wallRightY += cab.widthMm;
+          let res = placeOnTopWall(cab, wallTopX, wallElevZ);
+          if (res !== -1) {
+            wallTopX = res;
+            placed = true;
+          } else {
+            let lRes = placeOnLeftWall(cab, wallLeftY, wallElevZ);
+            if (lRes !== -1) {
+              wallLeftY = lRes;
+              placed = true;
+            } else {
+              let rRes = placeOnRightWall(cab, wallRightY, wallElevZ);
+              if (rRes !== -1) {
+                wallRightY = rRes;
+                placed = true;
+              }
+            }
           }
         }
       });
@@ -1145,24 +1256,28 @@ export const autoArrangeExistingCabinets = (
       wallUnits.forEach((cab, idx) => {
         let placed = false;
         if (idx % 2 === 0) {
-          if (wallLeftY + cab.widthMm <= roomLengthMm) {
-            placed = placeOnLeftWall(cab, wallLeftY, wallElevZ);
-            if (placed) wallLeftY += cab.widthMm;
+          let lRes = placeOnLeftWall(cab, wallLeftY, wallElevZ);
+          if (lRes !== -1) {
+            wallLeftY = lRes;
+            placed = true;
+          } else {
+            let rRes = placeOnRightWall(cab, wallRightY, wallElevZ);
+            if (rRes !== -1) {
+              wallRightY = rRes;
+              placed = true;
+            }
           }
         } else {
-          if (wallRightY + cab.widthMm <= roomLengthMm) {
-            placed = placeOnRightWall(cab, wallRightY, wallElevZ);
-            if (placed) wallRightY += cab.widthMm;
-          }
-        }
-        if (!placed && wallLeftY + cab.widthMm <= roomLengthMm) {
-          placed = placeOnLeftWall(cab, wallLeftY, wallElevZ);
-          if (placed) wallLeftY += cab.widthMm;
-        }
-        if (!placed) {
-          if (wallRightY + cab.widthMm <= roomLengthMm) {
-            placed = placeOnRightWall(cab, wallRightY, wallElevZ);
-            if (placed) wallRightY += cab.widthMm;
+          let rRes = placeOnRightWall(cab, wallRightY, wallElevZ);
+          if (rRes !== -1) {
+            wallRightY = rRes;
+            placed = true;
+          } else {
+            let lRes = placeOnLeftWall(cab, wallLeftY, wallElevZ);
+            if (lRes !== -1) {
+              wallLeftY = lRes;
+              placed = true;
+            }
           }
         }
       });
@@ -1172,16 +1287,15 @@ export const autoArrangeExistingCabinets = (
     default: {
       let wallX = 0;
       wallUnits.forEach((cab) => {
-        const placed = placeOnTopWall(cab, wallX, wallElevZ);
-        if (placed) wallX += cab.widthMm;
+        let res = placeOnTopWall(cab, wallX, wallElevZ);
+        if (res !== -1) wallX = res;
       });
       break;
     }
   }
 
   // 3. Guaranteed Non-Overlapping Fallback for any excess components
-  const placedIds = new Set(arranged.map((c) => c.id));
-  const unplaced = cabinets.filter((c) => !placedIds.has(c.id));
+  const unplaced = cabinets.filter((c) => !placedSet.has(c));
 
   unplaced.forEach((cab) => {
     const isWall = cab.cabinetType === 'WALL';
@@ -1189,26 +1303,49 @@ export const autoArrangeExistingCabinets = (
     let placed = false;
 
     // Search open slots along perimeter walls first
-    for (let x = 0; x <= roomWidthMm - cab.widthMm && !placed; x += 50) {
-      placed = placeOnTopWall(cab, x, posZ);
+    let res = placeOnTopWall(cab, 0, posZ);
+    if (res !== -1) placed = true;
+    if (!placed) {
+      let lRes = placeOnLeftWall(cab, 0, posZ);
+      if (lRes !== -1) placed = true;
     }
-    for (let y = 0; y <= roomLengthMm - cab.widthMm && !placed; y += 50) {
-      placed = placeOnLeftWall(cab, y, posZ);
+    if (!placed) {
+      let rRes = placeOnRightWall(cab, 0, posZ);
+      if (rRes !== -1) placed = true;
     }
-    for (let y = 0; y <= roomLengthMm - cab.widthMm && !placed; y += 50) {
-      placed = placeOnRightWall(cab, y, posZ);
-    }
-    for (let x = 0; x <= roomWidthMm - cab.widthMm && !placed; x += 50) {
-      placed = placeOnBottomWall(cab, x, posZ);
+    if (!placed) {
+      let bRes = placeOnBottomWall(cab, 0, posZ);
+      if (bRes !== -1) placed = true;
     }
 
-    // If all walls are full, place in open floor space
+    // If all perimeter walls are full, search open floor space (try rot 0 and rot 90)
     if (!placed) {
-      for (let y = 0; y <= roomLengthMm - cab.depthMm && !placed; y += 50) {
-        for (let x = 0; x <= roomWidthMm - cab.widthMm && !placed; x += 50) {
-          placed = tryPlaceCab(cab, x, y, posZ, 0);
+      for (const rot of [0, 90]) {
+        const isRot = rot === 90 || rot === 270;
+        const effW = isRot ? cab.depthMm : cab.widthMm;
+        const effD = isRot ? cab.widthMm : cab.depthMm;
+        for (let y = 0; y <= roomLengthMm - effD && !placed; y += 50) {
+          for (let x = 0; x <= roomWidthMm - effW && !placed; x += 50) {
+            placed = tryPlaceCab(cab, x, y, posZ, rot);
+          }
         }
       }
+    }
+
+    // Absolute fallback: if room is 100% physically packed, clamp inside room so unit is never dropped
+    if (!placed) {
+      const maxX = Math.max(0, roomWidthMm - cab.widthMm);
+      const maxY = Math.max(0, roomLengthMm - cab.depthMm);
+      const fallbackX = Math.max(0, Math.min(Math.round((cab.posX || 100) / 50) * 50, maxX));
+      const fallbackY = Math.max(0, Math.min(Math.round((cab.posY || 100) / 50) * 50, maxY));
+      arranged.push({
+        ...cab,
+        posX: fallbackX,
+        posY: fallbackY,
+        posZ: Math.round((cab.posZ || posZ) / 50) * 50,
+        rotation: cab.rotation || 0
+      });
+      placedSet.add(cab);
     }
   });
 
