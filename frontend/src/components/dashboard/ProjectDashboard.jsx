@@ -1,41 +1,119 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { projectService } from '../../services/projectService';
 import { designService } from '../../services/designService';
 import { authService } from '../../services/authService';
-import { Plus, FolderPlus, Trash2, Layout, Calendar, User, LogOut, ArrowUpRight, ChefHat } from 'lucide-react';
+import { Plus, FolderPlus, Trash2, Layout, User, LogOut, ArrowUpRight, ChefHat, RefreshCw } from 'lucide-react';
+
+const getProjectsCacheKey = (email) => `kc_projects_cache:${(email || 'default').toLowerCase()}`;
+
+const readProjectsCache = (email) => {
+  try {
+    const raw = sessionStorage.getItem(getProjectsCacheKey(email));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeProjectsCache = (email, list) => {
+  try {
+    sessionStorage.setItem(getProjectsCacheKey(email), JSON.stringify(list || []));
+  } catch {
+    // Ignore storage quota errors
+  }
+};
 
 export const ProjectDashboard = ({ onOpenEditor }) => {
-  const [projects, setProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const storedUser = authService.getStoredUser();
+  const initialCachedProjects = readProjectsCache(storedUser?.email);
+
+  const [projects, setProjects] = useState(initialCachedProjects || []);
+  const [loading, setLoading] = useState(!initialCachedProjects);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loadingElapsedSec, setLoadingElapsedSec] = useState(0);
   const [loadError, setLoadError] = useState('');
+  const [openingProjectId, setOpeningProjectId] = useState(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
   const [newClientName, setNewClientName] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [createError, setCreateError] = useState('');
-  const [currentUser, setCurrentUser] = useState(null);
+  const [currentUser, setCurrentUser] = useState(storedUser);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
-    loadProjects();
-    const user = authService.getStoredUser();
-    setCurrentUser(user);
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
   }, []);
 
-  const loadProjects = async () => {
-    try {
-      setLoading(true);
-      setLoadError('');
-      const data = await projectService.getProjects();
-      setProjects(data || []);
-    } catch (err) {
-      console.error('Failed to load projects:', err);
-      if (err.response?.status !== 401) {
-        setLoadError(err.response?.data?.message || err.message || 'Unable to connect to backend server (http://localhost:8080).');
-      }
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    if (!loading) {
+      setLoadingElapsedSec(0);
+      return;
     }
-  };
+    const timer = setInterval(() => {
+      setLoadingElapsedSec((s) => s + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [loading]);
+
+  const loadProjects = useCallback(async ({ background = false } = {}) => {
+    const userEmail = authService.getStoredUser()?.email;
+    const cached = readProjectsCache(userEmail);
+
+    if (cached && !background) {
+      setProjects(cached);
+      setLoading(false);
+      setIsRefreshing(true);
+    } else if (background) {
+      setIsRefreshing(true);
+    } else {
+      setLoading(true);
+    }
+    setLoadError('');
+
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const data = await projectService.getProjects();
+        if (!isMountedRef.current) return;
+        const normalized = data || [];
+        setProjects(normalized);
+        writeProjectsCache(userEmail, normalized);
+        setLoading(false);
+        setIsRefreshing(false);
+        return;
+      } catch (err) {
+        if (!isMountedRef.current) return;
+        const status = err.response?.status;
+        if (status === 401) {
+          setLoading(false);
+          setIsRefreshing(false);
+          return;
+        }
+        const isTransientColdStart = !status || status === 502 || status === 503 || status === 504;
+        if (isTransientColdStart && attempt < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, 2500));
+          continue;
+        }
+        console.error('Failed to load projects:', err);
+        setLoadError(err.response?.data?.message || err.message || 'Unable to connect to backend server.');
+        setLoading(false);
+        setIsRefreshing(false);
+        return;
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const user = authService.getStoredUser();
+    setCurrentUser(user);
+    loadProjects();
+  }, [loadProjects]);
 
   const handleCreateProject = async (e) => {
     e.preventDefault();
@@ -61,6 +139,10 @@ export const ProjectDashboard = ({ onOpenEditor }) => {
         layoutType: 'L_SHAPED'
       });
 
+      const updatedProjects = [created, ...projects];
+      setProjects(updatedProjects);
+      writeProjectsCache(currentUser?.email, updatedProjects);
+
       setShowCreateModal(false);
       setNewProjectName('');
       setNewClientName('');
@@ -77,6 +159,9 @@ export const ProjectDashboard = ({ onOpenEditor }) => {
   };
 
   const handleOpenProject = async (project) => {
+    if (openingProjectId !== null) return;
+    setOpeningProjectId(project.id);
+    setLoadError('');
     try {
       // Fetch designs for project
       const designs = await designService.getDesignsByProject(project.id);
@@ -100,6 +185,11 @@ export const ProjectDashboard = ({ onOpenEditor }) => {
       onOpenEditor(project, targetDesign);
     } catch (err) {
       console.error('Failed to open project design:', err);
+      setLoadError(err.response?.data?.message || err.message || 'Failed to open project design.');
+    } finally {
+      if (isMountedRef.current) {
+        setOpeningProjectId(null);
+      }
     }
   };
 
@@ -108,7 +198,9 @@ export const ProjectDashboard = ({ onOpenEditor }) => {
     if (window.confirm('Are you sure you want to delete this kitchen project and all its designs?')) {
       try {
         await projectService.deleteProject(projectId);
-        setProjects(projects.filter((p) => p.id !== projectId));
+        const remaining = projects.filter((p) => p.id !== projectId);
+        setProjects(remaining);
+        writeProjectsCache(currentUser?.email, remaining);
       } catch (err) {
         console.error('Failed to delete project:', err);
       }
@@ -151,7 +243,15 @@ export const ProjectDashboard = ({ onOpenEditor }) => {
       <main className="flex-1 max-w-7xl w-full mx-auto p-6 md:p-8">
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h2 className="text-2xl font-bold text-white tracking-tight">Kitchen Projects</h2>
+            <div className="flex items-center space-x-3">
+              <h2 className="text-2xl font-bold text-white tracking-tight">Kitchen Projects</h2>
+              {isRefreshing && (
+                <span className="inline-flex items-center space-x-1.5 text-[11px] text-slate-400 bg-slate-900 border border-slate-800 px-2.5 py-0.5 rounded-full">
+                  <RefreshCw className="w-3 h-3 animate-spin text-brand-400" />
+                  <span>Syncing...</span>
+                </span>
+              )}
+            </div>
             <p className="text-sm text-slate-400 mt-1">
               Design layouts in millimetre precision, place cabinets, and estimate project costs.
             </p>
@@ -171,7 +271,7 @@ export const ProjectDashboard = ({ onOpenEditor }) => {
           <div className="mb-6 p-4 rounded-xl bg-red-950/50 border border-red-500/40 text-red-300 text-xs flex items-center justify-between shadow-lg">
             <span>{loadError}</span>
             <button
-              onClick={loadProjects}
+              onClick={() => loadProjects()}
               className="px-3 py-1 bg-red-900/60 hover:bg-red-800 rounded-lg text-white font-medium transition"
             >
               Retry
@@ -180,8 +280,18 @@ export const ProjectDashboard = ({ onOpenEditor }) => {
         )}
 
         {loading ? (
-          <div className="text-center py-20 text-slate-500">
-            <p className="text-sm animate-pulse">Loading projects from database...</p>
+          <div className="text-center py-20 text-slate-400">
+            <div className="w-8 h-8 border-2 border-brand-500/30 border-t-brand-400 rounded-full animate-spin mx-auto mb-4" />
+            <p className="text-sm font-medium text-slate-300">
+              {loadingElapsedSec >= 3
+                ? `Waking up cloud server & database... (${loadingElapsedSec}s)`
+                : 'Loading projects from database...'}
+            </p>
+            {loadingElapsedSec >= 3 && (
+              <p className="text-xs text-slate-500 mt-2 max-w-md mx-auto">
+                Free cloud hosting pauses after inactivity. First wake-up takes ~30–60s; subsequent loads are instant.
+              </p>
+            )}
           </div>
         ) : projects.length === 0 ? (
           <div className="text-center py-20 border-2 border-dashed border-slate-800 rounded-3xl bg-slate-900/30 p-8">
@@ -239,8 +349,17 @@ export const ProjectDashboard = ({ onOpenEditor }) => {
                   </div>
 
                   <span className="flex items-center space-x-1 text-brand-400 group-hover:translate-x-0.5 transition font-medium">
-                    <span>Open Planner</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
+                    {openingProjectId === proj.id ? (
+                      <>
+                        <span className="w-3.5 h-3.5 border-2 border-brand-400/30 border-t-brand-400 rounded-full animate-spin" />
+                        <span>Opening...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Open Planner</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </>
+                    )}
                   </span>
                 </div>
               </div>

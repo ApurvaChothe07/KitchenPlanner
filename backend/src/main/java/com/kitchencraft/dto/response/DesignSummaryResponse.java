@@ -24,4 +24,29 @@ public class DesignSummaryResponse {
     private int cabinetCount;
     private Instant createdAt;
     private Instant updatedAt;
+
+    public DesignSummaryResponse(
+            Long id,
+            Long projectId,
+            String name,
+            Integer version,
+            Integer roomWidthMm,
+            Integer roomLengthMm,
+            Integer roomHeightMm,
+            LayoutType layoutType,
+            long cabinetCount,
+            Instant createdAt,
+            Instant updatedAt) {
+        this.id = id;
+        this.projectId = projectId;
+        this.name = name;
+        this.version = version;
+        this.roomWidthMm = roomWidthMm;
+        this.roomLengthMm = roomLengthMm;
+        this.roomHeightMm = roomHeightMm;
+        this.layoutType = layoutType;
+        this.cabinetCount = Math.toIntExact(cabinetCount);
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+    }
 }

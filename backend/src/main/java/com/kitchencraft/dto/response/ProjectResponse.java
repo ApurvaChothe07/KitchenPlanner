@@ -24,4 +24,29 @@ public class ProjectResponse {
     private int designCount;
     private Instant createdAt;
     private Instant updatedAt;
+
+    public ProjectResponse(
+            Long id,
+            Long ownerId,
+            String name,
+            String clientName,
+            String clientEmail,
+            String clientPhone,
+            String clientAddress,
+            ProjectStatus status,
+            long designCount,
+            Instant createdAt,
+            Instant updatedAt) {
+        this.id = id;
+        this.ownerId = ownerId;
+        this.name = name;
+        this.clientName = clientName;
+        this.clientEmail = clientEmail;
+        this.clientPhone = clientPhone;
+        this.clientAddress = clientAddress;
+        this.status = status;
+        this.designCount = Math.toIntExact(designCount);
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+    }
 }

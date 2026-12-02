@@ -7,6 +7,7 @@ import com.kitchencraft.entity.Project;
 import com.kitchencraft.entity.ProjectStatus;
 import com.kitchencraft.entity.User;
 import com.kitchencraft.exception.ResourceNotFoundException;
+import com.kitchencraft.repository.DesignRepository;
 import com.kitchencraft.repository.ProjectRepository;
 import com.kitchencraft.repository.UserRepository;
 import com.kitchencraft.service.ProjectService;
@@ -24,6 +25,7 @@ import java.util.List;
 public class ProjectServiceImpl implements ProjectService {
 
     private final ProjectRepository projectRepository;
+    private final DesignRepository designRepository;
     private final UserRepository userRepository;
 
     @Override
@@ -49,9 +51,12 @@ public class ProjectServiceImpl implements ProjectService {
     @Override
     @Transactional(readOnly = true)
     public List<ProjectResponse> getProjects(String userEmail) {
-        User user = getUserOrThrow(userEmail);
-        List<Project> projects = projectRepository.findAllByOwnerOrderByUpdatedAtDesc(user);
-        return projects.stream().map(this::mapToProjectResponse).toList();
+        String normalizedEmail = userEmail.toLowerCase().trim();
+        List<ProjectResponse> projects = projectRepository.findProjectResponsesByOwnerEmail(normalizedEmail);
+        if (projects.isEmpty() && !userRepository.existsByEmail(normalizedEmail)) {
+            throw new ResourceNotFoundException("User not found with email: " + userEmail);
+        }
+        return projects;
     }
 
     @Override
@@ -59,7 +64,8 @@ public class ProjectServiceImpl implements ProjectService {
     public ProjectResponse getProject(Long projectId, String userEmail) {
         User user = getUserOrThrow(userEmail);
         Project project = getProjectWithOwnershipCheck(projectId, user);
-        return mapToProjectResponse(project);
+        int designCount = Math.toIntExact(designRepository.countByProjectId(projectId));
+        return mapToProjectResponse(project, designCount);
     }
 
     @Override
@@ -96,7 +102,7 @@ public class ProjectServiceImpl implements ProjectService {
     }
 
     private Project getProjectWithOwnershipCheck(Long projectId, User user) {
-        Project project = projectRepository.findById(projectId)
+        Project project = projectRepository.findWithOwnerById(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Project not found with ID: " + projectId));
 
         if (!project.getOwner().getId().equals(user.getId())) {
@@ -108,6 +114,10 @@ public class ProjectServiceImpl implements ProjectService {
     }
 
     private ProjectResponse mapToProjectResponse(Project project) {
+        return mapToProjectResponse(project, project.getDesigns() != null ? project.getDesigns().size() : 0);
+    }
+
+    private ProjectResponse mapToProjectResponse(Project project, int designCount) {
         return ProjectResponse.builder()
                 .id(project.getId())
                 .ownerId(project.getOwner().getId())
@@ -117,7 +127,7 @@ public class ProjectServiceImpl implements ProjectService {
                 .clientPhone(project.getClientPhone())
                 .clientAddress(project.getClientAddress())
                 .status(project.getStatus())
-                .designCount(project.getDesigns() != null ? project.getDesigns().size() : 0)
+                .designCount(designCount)
                 .createdAt(project.getCreatedAt())
                 .updatedAt(project.getUpdatedAt())
                 .build();

@@ -73,15 +73,21 @@ public class DesignServiceImpl implements DesignService {
         User user = getUserOrThrow(userEmail);
         getProjectWithOwnershipCheck(projectId, user);
 
-        List<Design> designs = designRepository.findAllByProjectIdOrderByVersionDesc(projectId);
-        return designs.stream().map(this::mapToDesignSummaryResponse).toList();
+        return designRepository.findDesignSummariesByProjectId(projectId);
     }
 
     @Override
     @Transactional(readOnly = true)
     public DesignDetailResponse getDesign(Long designId, String userEmail) {
         User user = getUserOrThrow(userEmail);
-        Design design = getDesignWithOwnershipCheck(designId, user);
+        Design design = designRepository.findWithDetailsById(designId)
+                .orElseThrow(() -> new ResourceNotFoundException("Design not found with ID: " + designId));
+
+        if (!design.getProject().getOwner().getId().equals(user.getId())) {
+            log.warn("Access denied: User ID [{}] attempted to access Design ID [{}] owned by User ID [{}]",
+                    user.getId(), designId, design.getProject().getOwner().getId());
+            throw new AccessDeniedException("You do not have permission to access design with ID: " + designId);
+        }
         return mapToDesignDetailResponse(design);
     }
 
@@ -205,22 +211,6 @@ public class DesignServiceImpl implements DesignService {
             throw new AccessDeniedException("You do not have permission to access design with ID: " + designId);
         }
         return design;
-    }
-
-    private DesignSummaryResponse mapToDesignSummaryResponse(Design design) {
-        return DesignSummaryResponse.builder()
-                .id(design.getId())
-                .projectId(design.getProject().getId())
-                .name(design.getName())
-                .version(design.getVersion())
-                .roomWidthMm(design.getRoomWidthMm())
-                .roomLengthMm(design.getRoomLengthMm())
-                .roomHeightMm(design.getRoomHeightMm())
-                .layoutType(design.getLayoutType())
-                .cabinetCount(design.getCabinets() != null ? design.getCabinets().size() : 0)
-                .createdAt(design.getCreatedAt())
-                .updatedAt(design.getUpdatedAt())
-                .build();
     }
 
     private DesignDetailResponse mapToDesignDetailResponse(Design design) {

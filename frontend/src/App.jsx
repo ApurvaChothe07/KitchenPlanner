@@ -3,6 +3,7 @@ import { AuthModal } from './components/auth/AuthModal';
 import { ProjectDashboard } from './components/dashboard/ProjectDashboard';
 import { KitchenEditor } from './components/editor/KitchenEditor';
 import { authService } from './services/authService';
+import api from './services/api';
 
 export function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(authService.isAuthenticated());
@@ -10,6 +11,9 @@ export function App() {
   const [activeDesign, setActiveDesign] = useState(null);
 
   useEffect(() => {
+    // Pre-warm backend container immediately on app mount (reduces cold-start wait)
+    api.get('/health', { timeout: 65000 }).catch(() => {});
+
     const handleAuthChange = () => {
       const auth = authService.isAuthenticated();
       setIsAuthenticated(auth);

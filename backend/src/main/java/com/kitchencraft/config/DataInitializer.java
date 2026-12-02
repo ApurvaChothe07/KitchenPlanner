@@ -188,10 +188,11 @@ public class DataInitializer implements CommandLineRunner {
     private void seedUserAccount(String email, String fullName, String password) {
         userRepository.findByEmail(email).ifPresentOrElse(
                 user -> {
-                    user.setPasswordHash(passwordEncoder.encode(password));
-                    user.setActive(true);
-                    userRepository.save(user);
-                    log.info("Synchronized credentials for existing user [{}]", email);
+                    if (!user.isActive()) {
+                        user.setActive(true);
+                        userRepository.save(user);
+                        log.info("Reactivated seeded user [{}]", email);
+                    }
                 },
                 () -> {
                     userRepository.save(User.builder()
