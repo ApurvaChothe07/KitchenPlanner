@@ -113,7 +113,7 @@ export const AiLayoutAssistant = ({
   const [isApplying, setIsApplying] = useState(false);
 
   useEffect(() => {
-    materialService.getMaterials().then(setMaterials).catch(() => setMaterials([]));
+    materialService.getAllMaterials().then(setMaterials).catch(() => setMaterials([]));
     if (project?.id) {
       designService.getDesignsByProject(project.id).then(setExistingDesigns).catch(() => setExistingDesigns([]));
     }

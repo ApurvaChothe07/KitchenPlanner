@@ -65,9 +65,9 @@ public class LayoutScoringService {
         // Deterministic sort: feasible first, then highest score, then usable run length
         return validations.stream()
                 .sorted(Comparator
-                        .comparing(LayoutValidationResult::isFeasible).reversed()
-                        .thenComparingInt(LayoutValidationResult::getDeterministicScore).reversed()
-                        .thenComparingInt(LayoutValidationResult::getUsableRunLengthMm).reversed())
+                        .comparing(LayoutValidationResult::isFeasible, Comparator.reverseOrder())
+                        .thenComparing(LayoutValidationResult::getDeterministicScore, Comparator.reverseOrder())
+                        .thenComparing(LayoutValidationResult::getUsableRunLengthMm, Comparator.reverseOrder()))
                 .toList();
     }
 

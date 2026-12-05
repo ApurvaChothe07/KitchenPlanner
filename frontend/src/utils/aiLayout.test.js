@@ -46,6 +46,8 @@ assert.ok(assistantSrc.includes('Select This Layout'), 'Select layout action mus
 assert.ok(assistantSrc.includes('Confirm Layout Initialization'), 'Overwrite protection modal must exist');
 assert.ok(assistantSrc.includes('Non-Rectangular / Irregular Room'), 'Irregular geometry notice must exist');
 assert.ok(!assistantSrc.includes('AI_API_KEY'), 'Frontend must never expose backend AI keys');
+assert.ok(assistantSrc.includes('materialService.getAllMaterials()'), 'Must call valid materialService.getAllMaterials method');
+assert.ok(!assistantSrc.includes('materialService.getMaterials('), 'Must not call non-existent getMaterials method');
 console.log('✓ AI Layout Assistant wizard, loading/error states, comparison table, and overwrite confirmation verified');
 
 console.log('\nALL FRONTEND AI LAYOUT TESTS PASSED SUCCESSFULLY!');

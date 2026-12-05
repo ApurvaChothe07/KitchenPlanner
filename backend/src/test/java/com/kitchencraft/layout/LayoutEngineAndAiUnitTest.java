@@ -76,6 +76,15 @@ class LayoutEngineAndAiUnitTest {
         assertThat(ranked).hasSize(5);
         assertThat(ranked.stream().filter(LayoutValidationResult::isFeasible)).isNotEmpty();
         assertThat(ranked.get(0).isFeasible()).isTrue();
+        for (int i = 0; i < ranked.size() - 1; i++) {
+            LayoutValidationResult current = ranked.get(i);
+            LayoutValidationResult next = ranked.get(i + 1);
+            if (current.isFeasible() == next.isFeasible()) {
+                assertThat(current.getDeterministicScore()).isGreaterThanOrEqualTo(next.getDeterministicScore());
+            } else {
+                assertThat(current.isFeasible()).isTrue();
+            }
+        }
     }
 
     @Test
