@@ -77,3 +77,38 @@ springdoc:
     path: /swagger-ui.html
     tags-sorter: alpha
     operations-sorter: alpha
+
+# Configurable Kitchen Layout Rules, Clearances & Scoring Weights (all physical values in millimetres)
+kitchencraft:
+  layout-rules:
+    counter-depth-mm: ${LAYOUT_COUNTER_DEPTH_MM:600}
+    min-wall-run-mm: ${LAYOUT_MIN_WALL_RUN_MM:1800}
+    min-module-segment-mm: ${LAYOUT_MIN_MODULE_SEGMENT_MM:450}
+    min-island-width-mm: ${LAYOUT_MIN_ISLAND_WIDTH_MM:1200}
+    min-island-depth-mm: ${LAYOUT_MIN_ISLAND_DEPTH_MM:800}
+    min-island-clearance-mm: ${LAYOUT_MIN_ISLAND_CLEARANCE_MM:900}
+    min-parallel-aisle-mm: ${LAYOUT_MIN_PARALLEL_AISLE_MM:1000}
+    min-u-shape-aisle-mm: ${LAYOUT_MIN_U_SHAPE_AISLE_MM:1000}
+    door-swing-clearance-mm: ${LAYOUT_DOOR_CLEARANCE_MM:900}
+    pillar-buffer-mm: ${LAYOUT_PILLAR_BUFFER_MM:150}
+    min-ceiling-height-mm: ${LAYOUT_MIN_CEILING_MM:2200}
+    min-room-dimension-mm: ${LAYOUT_MIN_ROOM_DIM_MM:1500}
+    max-room-dimension-mm: ${LAYOUT_MAX_ROOM_DIM_MM:30000}
+    max-ceiling-height-mm: ${LAYOUT_MAX_CEILING_MM:6000}
+    scoring-weights:
+      geometry: 25
+      wall-length: 20
+      appliances: 20
+      circulation: 15
+      storage: 10
+      budget: 10
+
+  ai:
+    enabled: ${AI_ENABLED:true}
+    base-url: ${AI_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:gemini-2.5-flash}
+    timeout-seconds: ${AI_TIMEOUT_SECONDS:15}
+    max-tokens: ${AI_MAX_TOKENS:1400}
+    rate-limit-per-minute: ${AI_RATE_LIMIT_PER_MIN:10}
+    dev-fallback-enabled: ${AI_DEV_FALLBACK_ENABLED:false}

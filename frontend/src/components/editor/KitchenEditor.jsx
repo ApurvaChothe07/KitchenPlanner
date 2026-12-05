@@ -22,7 +22,8 @@ const generateUniqueTempId = () => {
 export const KitchenEditor = ({
   project,
   initialDesign,
-  onBackToProjects
+  onBackToProjects,
+  onOpenAiAssistant
 }) => {
   // Normalized Design State
   const [design, setDesign] = useState(initialDesign || {
@@ -278,7 +279,15 @@ export const KitchenEditor = ({
       setSaveStatus('saving');
       setErrorMessage('');
 
-      // 1. Update Room Dimensions and Design Metadata
+      // 1. Update Room Dimensions and Design Metadata (preserving AI room obstacles/openings/utilities)
+      let existingMeta = {};
+      if (design.layoutDataJson) {
+        try {
+          existingMeta = JSON.parse(design.layoutDataJson) || {};
+        } catch {
+          existingMeta = {};
+        }
+      }
       await designService.updateDesign(design.id, {
         name: design.name,
         roomWidthMm: design.roomWidthMm,
@@ -286,6 +295,7 @@ export const KitchenEditor = ({
         roomHeightMm: design.roomHeightMm,
         layoutType: design.layoutType,
         layoutDataJson: JSON.stringify({
+          ...existingMeta,
           savedAt: new Date().toISOString(),
           cabinetCount: design.cabinets.length
         })
@@ -344,6 +354,15 @@ export const KitchenEditor = ({
     ? design.cabinets.some((other) => isCabinetColliding(selectedCabinet, other))
     : false;
 
+  const roomMetadata = React.useMemo(() => {
+    if (!design.layoutDataJson) return {};
+    try {
+      return JSON.parse(design.layoutDataJson) || {};
+    } catch {
+      return {};
+    }
+  }, [design.layoutDataJson]);
+
   return (
     <div className="flex flex-col h-screen w-full bg-slate-950 overflow-hidden">
       {/* Top Toolbar */}
@@ -361,6 +380,7 @@ export const KitchenEditor = ({
         onOpenEstimate={() => setIsEstimateOpen(true)}
         onOpenComparison={() => setIsComparisonOpen(true)}
         onOpenQuotations={() => setIsQuotationsOpen(true)}
+        onOpenAiAssistant={onOpenAiAssistant}
       />
 
       {/* Room Dimensions Bar (Visible in 2D & 3D planning modes) */}
@@ -391,6 +411,7 @@ export const KitchenEditor = ({
               roomLengthMm={design.roomLengthMm}
               layoutType={design.layoutType}
               cabinets={design.cabinets}
+              roomMetadata={roomMetadata}
               selectedCabinetId={selectedCabinetId}
               onSelectCabinet={setSelectedCabinetId}
               onMoveCabinet={handleMoveCabinet}

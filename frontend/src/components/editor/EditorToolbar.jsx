@@ -14,7 +14,8 @@ export const EditorToolbar = ({
   onBackToProjects,
   onOpenEstimate,
   onOpenComparison,
-  onOpenQuotations
+  onOpenQuotations,
+  onOpenAiAssistant
 }) => {
   return (
     <header className="h-14 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between z-10">
@@ -113,6 +114,17 @@ export const EditorToolbar = ({
 
       {/* Right: Actions */}
       <div className="flex items-center space-x-2">
+        {onOpenAiAssistant && (
+          <button
+            onClick={onOpenAiAssistant}
+            className="flex items-center space-x-1.5 bg-brand-600/20 hover:bg-brand-600/30 text-brand-300 border border-brand-500/30 px-3 py-1.5 rounded-lg text-xs font-medium transition"
+            title="AI Kitchen Layout Assistant"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-brand-400" />
+            <span className="hidden md:inline">AI Assistant</span>
+          </button>
+        )}
+
         <button
           onClick={onOpenEstimate}
           className="flex items-center space-x-1.5 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 px-3 py-1.5 rounded-lg text-xs font-medium transition"

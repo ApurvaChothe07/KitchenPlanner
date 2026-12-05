@@ -9,6 +9,7 @@ export const KitchenCanvas = ({
   roomLengthMm,
   layoutType = 'L_SHAPED',
   cabinets,
+  roomMetadata = {},
   selectedCabinetId,
   onSelectCabinet,
   onMoveCabinet
@@ -83,6 +84,7 @@ export const KitchenCanvas = ({
               scale={scale}
               gridStepMm={100}
               layoutType={layoutType}
+              roomMetadata={roomMetadata}
             />
 
             {/* Cabinets Layer */}

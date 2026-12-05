@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AuthModal } from './components/auth/AuthModal';
 import { ProjectDashboard } from './components/dashboard/ProjectDashboard';
 import { KitchenEditor } from './components/editor/KitchenEditor';
+import { AiLayoutAssistant } from './components/ai/AiLayoutAssistant';
 import { authService } from './services/authService';
 import api from './services/api';
 
@@ -9,6 +10,7 @@ export function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(authService.isAuthenticated());
   const [activeProject, setActiveProject] = useState(null);
   const [activeDesign, setActiveDesign] = useState(null);
+  const [aiAssistantProject, setAiAssistantProject] = useState(null);
 
   useEffect(() => {
     // Pre-warm backend container immediately on app mount (reduces cold-start wait)
@@ -20,6 +22,7 @@ export function App() {
       if (!auth) {
         setActiveProject(null);
         setActiveDesign(null);
+        setAiAssistantProject(null);
       }
     };
 
@@ -33,6 +36,7 @@ export function App() {
   };
 
   const handleOpenEditor = (project, design) => {
+    setAiAssistantProject(null);
     setActiveProject(project);
     setActiveDesign(design);
   };
@@ -40,10 +44,26 @@ export function App() {
   const handleBackToProjects = () => {
     setActiveProject(null);
     setActiveDesign(null);
+    setAiAssistantProject(null);
   };
 
   if (!isAuthenticated) {
     return <AuthModal onSuccess={handleAuthSuccess} />;
+  }
+
+  if (aiAssistantProject) {
+    return (
+      <AiLayoutAssistant
+        project={aiAssistantProject}
+        activeDesign={activeDesign}
+        onBack={() => setAiAssistantProject(null)}
+        onLayoutSelected={(design) => {
+          setActiveProject(aiAssistantProject);
+          setActiveDesign(design);
+          setAiAssistantProject(null);
+        }}
+      />
+    );
   }
 
   if (activeProject && activeDesign) {
@@ -52,11 +72,20 @@ export function App() {
         project={activeProject}
         initialDesign={activeDesign}
         onBackToProjects={handleBackToProjects}
+        onOpenAiAssistant={() => setAiAssistantProject(activeProject)}
       />
     );
   }
 
-  return <ProjectDashboard onOpenEditor={handleOpenEditor} />;
+  return (
+    <ProjectDashboard
+      onOpenEditor={handleOpenEditor}
+      onOpenAiAssistant={(project) => {
+        setActiveDesign(null);
+        setAiAssistantProject(project);
+      }}
+    />
+  );
 }
 
 export default App;

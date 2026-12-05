@@ -586,3 +586,36 @@ It provides structured answers explaining:
 - **Synchronous PDF Rendering**: Currently rendered in-memory using OpenPDF in under 100ms. At massive concurrent scale, PDF rendering should be offloaded to an asynchronous message broker (RabbitMQ/Kafka) with cloud storage (AWS S3) and WebSocket client notification.
 - **Complex 3D Meshes**: The 3D scene renders parameterized boxes for fast client loading and 60 FPS performance. A future release can add GLTF/GLB models for textured finishes, physical handles, and appliance fixtures.
 - **Refresh Token Rotation**: Current JWTs are valid for 24 hours. A future release can introduce short-lived access tokens (15 minutes) with persistent, rotating refresh tokens stored in HTTP-only secure cookies.
+- **Irregular Room Geometry**: The current 2D Konva and 3D Three.js canvas assumes a rectangular room boundary. Non-rectangular rooms are evaluated via bounding rectangle and interior obstacle zones.
+
+---
+
+## AI Kitchen Layout Assistant (Hybrid Deterministic + LLM Engine)
+
+KitchenCraft includes an **AI Kitchen Layout Assistant** (`com.kitchencraft.layout`) combining deterministic Java architectural feasibility & weighted scoring with an optional backend-only OpenAI-compatible LLM integration (Gemini, OpenAI, Groq, OpenRouter).
+
+### REST API Endpoints (`Security`: Bearer JWT Required)
+
+| Method | Path | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/v1/ai/layout-suggestions` | Evaluates room geometry, openings, obstacles, budget & preferences, calls backend AI advisory (if configured), enforces deterministic feasibility authority, and persists suggestion session if `projectId` is provided. |
+| `POST` | `/api/v1/layouts/validate` | Performs deterministic Java physical geometry, clearance, and catalog budget validation without calling an external LLM. |
+| `POST` | `/api/v1/projects/{projectId}/layouts/select` | Initializes a project design (`Design` + deterministic starter `DesignCabinet`s + preserved openings/obstacles in `layoutDataJson`). Returns `409 Conflict` if overwriting an existing saved design without explicit confirmation. |
+| `GET` | `/api/v1/projects/{projectId}/layouts` | Lists persisted AI layout suggestion sessions for an owned project. |
+
+### Backend Environment Variables (AI & Layout Rules)
+
+Keep AI credentials exclusively on the backend (never in `frontend/`):
+
+```env
+AI_ENABLED=true
+AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+AI_API_KEY=your_backend_api_key_here
+AI_MODEL=gemini-2.5-flash
+AI_TIMEOUT_SECONDS=15
+AI_MAX_TOKENS=1400
+AI_RATE_LIMIT_PER_MIN=10
+```
+
+Configurable rule defaults (`kitchencraft.layout-rules.*` in `application.yml`):
+- `LAYOUT_COUNTER_DEPTH_MM` (default `600`), `LAYOUT_MIN_WALL_RUN_MM` (`1800`), `LAYOUT_MIN_ISLAND_CLEARANCE_MM` (`900`), `LAYOUT_MIN_PARALLEL_AISLE_MM` (`1000`), `LAYOUT_DOOR_CLEARANCE_MM` (`900`), `LAYOUT_PILLAR_BUFFER_MM` (`150`).

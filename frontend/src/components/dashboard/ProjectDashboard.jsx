@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { projectService } from '../../services/projectService';
 import { designService } from '../../services/designService';
 import { authService } from '../../services/authService';
-import { Plus, FolderPlus, Trash2, Layout, User, LogOut, ArrowUpRight, ChefHat, RefreshCw } from 'lucide-react';
+import { Plus, FolderPlus, Trash2, Layout, User, LogOut, ArrowUpRight, ChefHat, RefreshCw, Sparkles } from 'lucide-react';
 
 const getProjectsCacheKey = (email) => `kc_projects_cache:${(email || 'default').toLowerCase()}`;
 
@@ -25,7 +25,7 @@ const writeProjectsCache = (email, list) => {
   }
 };
 
-export const ProjectDashboard = ({ onOpenEditor }) => {
+export const ProjectDashboard = ({ onOpenEditor, onOpenAiAssistant }) => {
   const storedUser = authService.getStoredUser();
   const initialCachedProjects = readProjectsCache(storedUser?.email);
 
@@ -348,19 +348,36 @@ export const ProjectDashboard = ({ onOpenEditor }) => {
                     <span>{proj.designCount || 1} Layout Version</span>
                   </div>
 
-                  <span className="flex items-center space-x-1 text-brand-400 group-hover:translate-x-0.5 transition font-medium">
-                    {openingProjectId === proj.id ? (
-                      <>
-                        <span className="w-3.5 h-3.5 border-2 border-brand-400/30 border-t-brand-400 rounded-full animate-spin" />
-                        <span>Opening...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Open Planner</span>
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                      </>
+                  <div className="flex items-center space-x-2">
+                    {onOpenAiAssistant && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenAiAssistant(proj);
+                        }}
+                        className="flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-brand-500/10 hover:bg-brand-500/20 text-brand-300 border border-brand-500/30 transition font-medium"
+                        title="Open AI Kitchen Layout Assistant"
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>AI Layout</span>
+                      </button>
                     )}
-                  </span>
+
+                    <span className="flex items-center space-x-1 text-brand-400 group-hover:translate-x-0.5 transition font-medium">
+                      {openingProjectId === proj.id ? (
+                        <>
+                          <span className="w-3.5 h-3.5 border-2 border-brand-400/30 border-t-brand-400 rounded-full animate-spin" />
+                          <span>Opening...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Open Planner</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </>
+                      )}
+                    </span>
+                  </div>
                 </div>
               </div>
             ))}

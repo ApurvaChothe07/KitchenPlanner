@@ -1,5 +1,5 @@
 import React from 'react';
-import { Line, Rect, Text, Group } from 'react-konva';
+import { Line, Rect, Text, Group, Circle } from 'react-konva';
 import { mmToPx } from '../../utils/coordinates';
 
 export const GridLayer = ({
@@ -7,7 +7,8 @@ export const GridLayer = ({
   roomLengthMm,
   scale,
   gridStepMm = 100,
-  layoutType = 'L_SHAPED'
+  layoutType = 'L_SHAPED',
+  roomMetadata = {}
 }) => {
   const roomWidthPx = mmToPx(roomWidthMm, scale);
   const roomLengthPx = mmToPx(roomLengthMm, scale);
@@ -259,6 +260,71 @@ export const GridLayer = ({
         fill="#94a3b8"
         fontStyle="bold"
       />
+
+      {/* 6. Preserved Openings (Doors & Windows), Structural Obstacles & Utility Points */}
+      {(roomMetadata?.openings || []).map((op, idx) => {
+        const offPx = mmToPx(op.offsetMm || 0, scale);
+        const wPx = Math.max(8, mmToPx(op.widthMm || 800, scale));
+        const isDoor = op.type === 'DOOR';
+        const color = isDoor ? '#f59e0b' : '#38bdf8';
+        let points = [offPx, 0, offPx + wPx, 0];
+        let labelX = offPx + 4;
+        let labelY = 6;
+        if (op.wall === 'BOTTOM') {
+          points = [offPx, roomLengthPx, offPx + wPx, roomLengthPx];
+          labelY = roomLengthPx - 16;
+        } else if (op.wall === 'LEFT') {
+          points = [0, offPx, 0, offPx + wPx];
+          labelX = 6;
+          labelY = offPx + 4;
+        } else if (op.wall === 'RIGHT') {
+          points = [roomWidthPx, offPx, roomWidthPx, offPx + wPx];
+          labelX = roomWidthPx - 54;
+          labelY = offPx + 4;
+        }
+        return (
+          <Group key={`opening-${idx}`} listening={false}>
+            <Line points={points} stroke={color} strokeWidth={6} lineCap="round" />
+            <Text x={labelX} y={labelY} text={`${op.type} (${op.widthMm}mm)`} fontSize={9} fill={color} fontStyle="bold" />
+          </Group>
+        );
+      })}
+
+      {(roomMetadata?.obstacles || []).map((obs, idx) => {
+        const ox = mmToPx(obs.posXMm || 0, scale);
+        const oy = mmToPx(obs.posYMm || 0, scale);
+        const ow = Math.max(8, mmToPx(obs.widthMm || 300, scale));
+        const od = Math.max(8, mmToPx(obs.depthMm || 300, scale));
+        const isPillar = obs.type === 'PILLAR';
+        return (
+          <Group key={`obstacle-${idx}`} listening={false}>
+            <Rect
+              x={ox}
+              y={oy}
+              width={ow}
+              height={od}
+              fill={isPillar ? '#ef4444' : '#64748b'}
+              opacity={isPillar ? 0.45 : 0.2}
+              stroke={isPillar ? '#fca5a5' : '#94a3b8'}
+              strokeWidth={1.5}
+              dash={isPillar ? [] : [4, 3]}
+            />
+            <Text x={ox + 2} y={oy + 2} text={obs.type} fontSize={8} fill="#fecaca" fontStyle="bold" />
+          </Group>
+        );
+      })}
+
+      {(roomMetadata?.utilityPoints || []).map((u, idx) => {
+        const ux = mmToPx(u.posXMm || 0, scale);
+        const uy = mmToPx(u.posYMm || 0, scale);
+        const color = u.type === 'PLUMBING' ? '#38bdf8' : u.type === 'GAS' ? '#f97316' : '#facc15';
+        return (
+          <Group key={`util-${idx}`} listening={false}>
+            <Circle x={ux} y={uy} radius={6} fill={color} stroke="#0f172a" strokeWidth={1.5} />
+            <Text x={ux + 8} y={uy - 4} text={u.type} fontSize={8} fill={color} fontStyle="bold" />
+          </Group>
+        );
+      })}
     </Group>
   );
 };
