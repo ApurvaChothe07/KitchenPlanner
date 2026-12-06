@@ -31,8 +31,52 @@ export const clampWithinRoom = (posX, posY, widthMm, depthMm, roomWidthMm, roomL
 export const isCornerCabinetType = (cabinetType) =>
   cabinetType === 'CORNER' || cabinetType === 'WALL_CORNER';
 
+export const isBaseCabinetType = (cabinetType) =>
+  cabinetType === 'BASE' ||
+  cabinetType === 'SINGLE_DOOR_BASE' ||
+  cabinetType === 'DOUBLE_DOOR_BASE' ||
+  cabinetType === 'SINK_BASE' ||
+  cabinetType === 'HOB_BASE' ||
+  cabinetType === 'DRAWER_BASE' ||
+  cabinetType === 'ONE_DRAWER_BASE' ||
+  cabinetType === 'TWO_DRAWER_BASE';
+
+export const isWallCabinetType = (cabinetType) =>
+  cabinetType === 'WALL' ||
+  cabinetType === 'SINGLE_DOOR_WALL' ||
+  cabinetType === 'DOUBLE_DOOR_WALL';
+
 export const isWallElevatedType = (cabinetType) =>
-  cabinetType === 'WALL' || cabinetType === 'WALL_CORNER';
+  isWallCabinetType(cabinetType) || cabinetType === 'WALL_CORNER';
+
+export const isTallCabinetType = (cabinetType) =>
+  cabinetType === 'TALL' ||
+  cabinetType === 'SINGLE_DOOR_TALL' ||
+  cabinetType === 'DOUBLE_DOOR_TALL';
+
+export const isDoubleDoorCabinet = (cabinet) => {
+  if (!cabinet) return false;
+  const type = cabinet.cabinetType;
+  if (
+    type === 'DOUBLE_DOOR_BASE' ||
+    type === 'DOUBLE_DOOR_WALL' ||
+    type === 'DOUBLE_DOOR_TALL' ||
+    type === 'SINK_BASE'
+  ) {
+    return true;
+  }
+  if (
+    type === 'SINGLE_DOOR_BASE' ||
+    type === 'SINGLE_DOOR_WALL' ||
+    type === 'SINGLE_DOOR_TALL'
+  ) {
+    return false;
+  }
+  if (type === 'BASE' || type === 'WALL' || type === 'TALL') {
+    return (cabinet.widthMm || 0) >= 600;
+  }
+  return false;
+};
 
 export const getCornerWingDepthMm = (cabinet) => {
   const minDim = Math.min(cabinet.widthMm || 900, cabinet.depthMm || 900);
@@ -111,8 +155,8 @@ export const isCabinetColliding = (cabA, cabB) => {
 
   // Vertical elevation check:
   // If vertical ranges do not overlap (e.g. overhead wall cabinet above standard base cabinet), no collision
-  const aHeight = cabA.heightMm || (cabA.cabinetType === 'TALL' ? 2100 : isWallElevatedType(cabA.cabinetType) ? 720 : 860);
-  const bHeight = cabB.heightMm || (cabB.cabinetType === 'TALL' ? 2100 : isWallElevatedType(cabB.cabinetType) ? 720 : 860);
+  const aHeight = cabA.heightMm || (isTallCabinetType(cabA.cabinetType) ? 2100 : isWallElevatedType(cabA.cabinetType) ? 720 : 860);
+  const bHeight = cabB.heightMm || (isTallCabinetType(cabB.cabinetType) ? 2100 : isWallElevatedType(cabB.cabinetType) ? 720 : 860);
   const aBottomZ = cabA.posZ || 0;
   const aTopZ = aBottomZ + aHeight;
   const bBottomZ = cabB.posZ || 0;
@@ -271,7 +315,19 @@ export const PREDEFINED_CABINETS = [
     category: 'Base Cabinets',
     items: [
       {
-        cabinetType: 'BASE',
+        cabinetType: 'SINGLE_DOOR_BASE',
+        name: 'Single Door Compact Base',
+        widthMm: 300,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'LAMINATE',
+        finishColor: '#475569',
+        notes: 'Narrow single-door pull-out spice or tray cabinet with adjustable shelf'
+      },
+      {
+        cabinetType: 'SINGLE_DOOR_BASE',
         name: 'Single Door Base',
         widthMm: 450,
         depthMm: 600,
@@ -280,10 +336,22 @@ export const PREDEFINED_CABINETS = [
         carcassMaterial: 'BWR_PLYWOOD',
         shutterMaterial: 'LAMINATE',
         finishColor: '#475569',
-        notes: 'Standard single door base unit with 1 adjustable shelf'
+        notes: 'Standard single-door base unit with soft-close hinges and 1 shelf'
       },
       {
-        cabinetType: 'BASE',
+        cabinetType: 'SINGLE_DOOR_BASE',
+        name: 'Single Door Wide Base',
+        widthMm: 600,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#334155',
+        notes: 'Wide single-door base cabinet for large cookware storage'
+      },
+      {
+        cabinetType: 'DOUBLE_DOOR_BASE',
         name: 'Double Door Base',
         widthMm: 600,
         depthMm: 600,
@@ -292,7 +360,31 @@ export const PREDEFINED_CABINETS = [
         carcassMaterial: 'BWR_PLYWOOD',
         shutterMaterial: 'LAMINATE',
         finishColor: '#475569',
-        notes: 'Double door base storage cabinet'
+        notes: 'Classic twin-shutter double-door base storage cabinet'
+      },
+      {
+        cabinetType: 'DOUBLE_DOOR_BASE',
+        name: 'Double Door Wide Base',
+        widthMm: 800,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#64748b',
+        notes: 'Wide twin-shutter base cabinet with full-width adjustable shelf'
+      },
+      {
+        cabinetType: 'DOUBLE_DOOR_BASE',
+        name: 'Double Door Maxi Base',
+        widthMm: 900,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#334155',
+        notes: 'Extra-wide double-door base storage cabinet with dual hinges'
       },
       {
         cabinetType: 'SINK_BASE',
@@ -432,7 +524,19 @@ export const PREDEFINED_CABINETS = [
     category: 'Wall Cabinets (Overhead)',
     items: [
       {
-        cabinetType: 'WALL',
+        cabinetType: 'SINGLE_DOOR_WALL',
+        name: 'Single Door Compact Wall',
+        widthMm: 300,
+        depthMm: 350,
+        heightMm: 720,
+        posZ: 1450,
+        carcassMaterial: 'MDF',
+        shutterMaterial: 'LAMINATE',
+        finishColor: '#94a3b8',
+        notes: 'Slim single-door overhead wall unit for spice & cup storage'
+      },
+      {
+        cabinetType: 'SINGLE_DOOR_WALL',
         name: 'Single Door Wall',
         widthMm: 450,
         depthMm: 350,
@@ -441,10 +545,10 @@ export const PREDEFINED_CABINETS = [
         carcassMaterial: 'MDF',
         shutterMaterial: 'LAMINATE',
         finishColor: '#94a3b8',
-        notes: 'Overhead wall unit with soft-close hinges'
+        notes: 'Standard single-door overhead wall unit with soft-close hinges'
       },
       {
-        cabinetType: 'WALL',
+        cabinetType: 'DOUBLE_DOOR_WALL',
         name: 'Double Door Wall',
         widthMm: 600,
         depthMm: 350,
@@ -453,7 +557,19 @@ export const PREDEFINED_CABINETS = [
         carcassMaterial: 'MDF',
         shutterMaterial: 'LAMINATE',
         finishColor: '#94a3b8',
-        notes: 'Double door overhead storage cabinet'
+        notes: 'Twin-shutter double-door overhead storage cabinet'
+      },
+      {
+        cabinetType: 'DOUBLE_DOOR_WALL',
+        name: 'Double Door Wide Wall',
+        widthMm: 900,
+        depthMm: 350,
+        heightMm: 720,
+        posZ: 1450,
+        carcassMaterial: 'MDF',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#cbd5e1',
+        notes: 'Wide double-door overhead wall cabinet with center divider'
       },
       {
         cabinetType: 'WALL',
@@ -484,6 +600,30 @@ export const PREDEFINED_CABINETS = [
   {
     category: 'Tall Units',
     items: [
+      {
+        cabinetType: 'SINGLE_DOOR_TALL',
+        name: 'Single Door Pantry Tall',
+        widthMm: 450,
+        depthMm: 600,
+        heightMm: 2100,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#334155',
+        notes: 'Slim full-height single-door pantry larder cabinet'
+      },
+      {
+        cabinetType: 'DOUBLE_DOOR_TALL',
+        name: 'Double Door Pantry Tall',
+        widthMm: 900,
+        depthMm: 600,
+        heightMm: 2100,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#334155',
+        notes: 'Grand twin-shutter double-door full-height pantry tower'
+      },
       {
         cabinetType: 'TALL',
         name: 'Pantry Tall Unit',

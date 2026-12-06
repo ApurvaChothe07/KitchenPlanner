@@ -10,6 +10,7 @@ import {
   from3DCoordinates,
   from3DRotation,
   getCabinetFloorRects,
+  isDoubleDoorCabinet,
   PREDEFINED_CABINETS
 } from './coordinates.js';
 import { autoArrangeExistingCabinets, generateLayoutCabinets } from './layoutTemplates.js';
@@ -236,16 +237,31 @@ const extraCabinetsToTest = [
   { id: 907, cabinetType: 'ONE_DRAWER_BASE', widthMm: 600, depthMm: 600, heightMm: 860, posX: 100, posY: 100 },
   { id: 908, cabinetType: 'TWO_DRAWER_BASE', widthMm: 900, depthMm: 600, heightMm: 860, posX: 100, posY: 100 },
   { id: 909, cabinetType: 'CORNER', widthMm: 900, depthMm: 900, heightMm: 860, posX: 0, posY: 0 },
-  { id: 910, cabinetType: 'WALL_CORNER', widthMm: 600, depthMm: 600, heightMm: 720, posZ: 1450, posX: 0, posY: 0 }
+  { id: 910, cabinetType: 'WALL_CORNER', widthMm: 600, depthMm: 600, heightMm: 720, posZ: 1450, posX: 0, posY: 0 },
+  { id: 911, cabinetType: 'SINGLE_DOOR_BASE', widthMm: 450, depthMm: 600, heightMm: 860, posX: 100, posY: 100 },
+  { id: 912, cabinetType: 'DOUBLE_DOOR_BASE', widthMm: 800, depthMm: 600, heightMm: 860, posX: 100, posY: 100 },
+  { id: 913, cabinetType: 'SINGLE_DOOR_WALL', widthMm: 450, depthMm: 350, heightMm: 720, posZ: 1450, posX: 100, posY: 100 },
+  { id: 914, cabinetType: 'DOUBLE_DOOR_WALL', widthMm: 900, depthMm: 350, heightMm: 720, posZ: 1450, posX: 100, posY: 100 },
+  { id: 915, cabinetType: 'SINGLE_DOOR_TALL', widthMm: 450, depthMm: 600, heightMm: 2100, posX: 100, posY: 100 },
+  { id: 916, cabinetType: 'DOUBLE_DOOR_TALL', widthMm: 900, depthMm: 600, heightMm: 2100, posX: 100, posY: 100 }
 ];
 
-// Verify catalog contains 1-Drawer, 2-Drawer, and L-Corner cabinet options
+// Verify catalog contains 1-Drawer, 2-Drawer, L-Corner, and Single/Double Door cabinet options
 const baseCatalogItems = PREDEFINED_CABINETS.find((c) => c.category === 'Base Cabinets').items;
 const wallCatalogItems = PREDEFINED_CABINETS.find((c) => c.category === 'Wall Cabinets (Overhead)').items;
+const tallCatalogItems = PREDEFINED_CABINETS.find((c) => c.category === 'Tall Units').items;
 assert.ok(baseCatalogItems.some((item) => item.cabinetType === 'ONE_DRAWER_BASE'), 'Catalog must include 1-Drawer options');
 assert.ok(baseCatalogItems.some((item) => item.cabinetType === 'TWO_DRAWER_BASE'), 'Catalog must include 2-Drawer options');
+assert.ok(baseCatalogItems.some((item) => item.cabinetType === 'SINGLE_DOOR_BASE'), 'Catalog must include Single Door Base options');
+assert.ok(baseCatalogItems.some((item) => item.cabinetType === 'DOUBLE_DOOR_BASE'), 'Catalog must include Double Door Base options');
 assert.ok(baseCatalogItems.some((item) => item.cabinetType === 'CORNER'), 'Catalog must include L-Corner Base options');
+assert.ok(wallCatalogItems.some((item) => item.cabinetType === 'SINGLE_DOOR_WALL'), 'Catalog must include Single Door Wall options');
+assert.ok(wallCatalogItems.some((item) => item.cabinetType === 'DOUBLE_DOOR_WALL'), 'Catalog must include Double Door Wall options');
 assert.ok(wallCatalogItems.some((item) => item.cabinetType === 'WALL_CORNER'), 'Catalog must include L-Corner Wall options');
+assert.ok(tallCatalogItems.some((item) => item.cabinetType === 'SINGLE_DOOR_TALL'), 'Catalog must include Single Door Tall options');
+assert.ok(tallCatalogItems.some((item) => item.cabinetType === 'DOUBLE_DOOR_TALL'), 'Catalog must include Double Door Tall options');
+assert.strictEqual(isDoubleDoorCabinet({ cabinetType: 'SINGLE_DOOR_BASE', widthMm: 600 }), false, 'Wide SINGLE_DOOR_BASE remains single door');
+assert.strictEqual(isDoubleDoorCabinet({ cabinetType: 'DOUBLE_DOOR_BASE', widthMm: 600 }), true, 'DOUBLE_DOOR_BASE renders twin doors');
 
 // Verify L-Shaped CORNER geometry leaves inner open quadrant non-colliding while detecting arm overlap
 const lCornerCab = { id: 950, cabinetType: 'CORNER', widthMm: 900, depthMm: 900, heightMm: 860, posX: 0, posY: 0, rotation: 0 };

@@ -19,7 +19,13 @@ import {
   ArrowLeft
 } from 'lucide-react';
 import { RealisticScene3D } from './RealisticScene3D';
-import { CABINET_COLOR_PALETTE, isLightColor } from '../../utils/coordinates';
+import {
+  CABINET_COLOR_PALETTE,
+  isLightColor,
+  isBaseCabinetType,
+  isWallElevatedType,
+  isTallCabinetType
+} from '../../utils/coordinates';
 
 // Clean neutral empty room template for instant preview before uploading custom photo
 const DEFAULT_ROOM_TEMPLATE =
@@ -71,11 +77,11 @@ export const RealisticVisualizer = ({
 
   // Real-time component breakdown
   const stats = useMemo(() => {
-    const baseCount = design.cabinets.filter((c) =>
-      ['BASE', 'SINK_BASE', 'HOB_BASE', 'DRAWER_BASE'].includes(c.cabinetType)
+    const baseCount = design.cabinets.filter(
+      (c) => isBaseCabinetType(c.cabinetType) || c.cabinetType === 'CORNER'
     ).length;
-    const wallCount = design.cabinets.filter((c) => c.cabinetType === 'WALL').length;
-    const tallCount = design.cabinets.filter((c) => c.cabinetType === 'TALL').length;
+    const wallCount = design.cabinets.filter((c) => isWallElevatedType(c.cabinetType)).length;
+    const tallCount = design.cabinets.filter((c) => isTallCabinetType(c.cabinetType)).length;
     return { baseCount, wallCount, tallCount, total: design.cabinets.length };
   }, [design.cabinets]);
 

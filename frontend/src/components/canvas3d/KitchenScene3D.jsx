@@ -20,7 +20,7 @@ import {
   Check,
   Wand2
 } from 'lucide-react';
-import { CABINET_COLOR_PALETTE, isLightColor } from '../../utils/coordinates';
+import { CABINET_COLOR_PALETTE, isLightColor, isWallElevatedType } from '../../utils/coordinates';
 
 // Error Boundary for WebGL Rendering Failures
 class WebGLErrorBoundary extends Component {
@@ -88,7 +88,7 @@ export const KitchenScene3D = ({
   const roomHm = roomHeightMm / 1000;
 
   const selectedCabinet = cabinets.find((c) => c.id === selectedCabinetId);
-  const isWall = selectedCabinet?.cabinetType === 'WALL';
+  const isWall = isWallElevatedType(selectedCabinet?.cabinetType);
 
   // Desktop Keyboard Shortcuts in 3D
   useEffect(() => {

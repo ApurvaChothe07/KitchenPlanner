@@ -493,4 +493,41 @@ class CostEstimationServiceTest {
                 .findFirst().orElseThrow();
         assertThat(hingeLine.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(4));
     }
+
+    @Test
+    @DisplayName("Should estimate hinges, handles, and countertop properly for single and double door units")
+    void shouldEstimateSingleAndDoubleDoorCabinets() {
+        DesignCabinet singleBase = DesignCabinet.builder()
+                .id(14L).design(testDesign).cabinetType(CabinetType.SINGLE_DOOR_BASE)
+                .widthMm(450).depthMm(600).heightMm(860).build();
+        DesignCabinet doubleBase = DesignCabinet.builder()
+                .id(15L).design(testDesign).cabinetType(CabinetType.DOUBLE_DOOR_BASE)
+                .widthMm(800).depthMm(600).heightMm(860).build();
+        DesignCabinet singleWall = DesignCabinet.builder()
+                .id(16L).design(testDesign).cabinetType(CabinetType.SINGLE_DOOR_WALL)
+                .widthMm(450).depthMm(350).heightMm(720).posZ(1450.0).build();
+        DesignCabinet doubleTall = DesignCabinet.builder()
+                .id(17L).design(testDesign).cabinetType(CabinetType.DOUBLE_DOOR_TALL)
+                .widthMm(900).depthMm(600).heightMm(2100).build();
+
+        testDesign.getCabinets().addAll(List.of(singleBase, doubleBase, singleWall, doubleTall));
+
+        when(userRepository.findByEmail(testUser.getEmail())).thenReturn(Optional.of(testUser));
+        when(designRepository.findById(100L)).thenReturn(Optional.of(testDesign));
+        setupDefaultMaterials();
+
+        CostEstimateResponse response = costEstimationService.calculateEstimate(100L, new EstimateRequest(), testUser.getEmail());
+
+        ItemizedCostResponse hingeLine = response.getLineItems().stream()
+                .filter(i -> i.getItemDescription().contains("Hinges"))
+                .findFirst().orElseThrow();
+        ItemizedCostResponse handleLine = response.getLineItems().stream()
+                .filter(i -> i.getItemDescription().contains("Handle"))
+                .findFirst().orElseThrow();
+
+        // Hinges: 1 + 2 + 1 + 4 = 8 pairs; Handles: 1 + 2 + 1 + 2 = 6
+        assertThat(hingeLine.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(8));
+        assertThat(handleLine.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(6));
+        assertThat(response.getCountertopSubtotal()).isGreaterThan(BigDecimal.ZERO);
+    }
 }

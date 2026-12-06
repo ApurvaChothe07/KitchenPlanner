@@ -8,7 +8,7 @@
  * - ISLAND (Perimeter run + freestanding center island)
  */
 
-import { isCabinetColliding } from './coordinates.js';
+import { isCabinetColliding, isWallElevatedType } from './coordinates.js';
 
 export const LAYOUT_CONFIGS = {
   L_SHAPED: {
@@ -727,13 +727,13 @@ export const autoArrangeExistingCabinets = (
 
   cabinets.forEach((cab) => {
     const type = (cab.cabinetType || 'BASE').toUpperCase();
-    if (type === 'TALL') {
+    if (type === 'TALL' || type === 'SINGLE_DOOR_TALL' || type === 'DOUBLE_DOOR_TALL') {
       tallUnits.push(cab);
     } else if (type === 'CORNER') {
       cornerBaseUnits.push(cab);
     } else if (type === 'WALL_CORNER') {
       wallCornerUnits.push(cab);
-    } else if (type === 'WALL') {
+    } else if (type === 'WALL' || type === 'SINGLE_DOOR_WALL' || type === 'DOUBLE_DOOR_WALL') {
       wallUnits.push(cab);
     } else if (type === 'SINK_BASE') {
       sinkUnits.push(cab);
@@ -1316,7 +1316,7 @@ export const autoArrangeExistingCabinets = (
   const unplaced = cabinets.filter((c) => !placedSet.has(c));
 
   unplaced.forEach((cab) => {
-    const isWall = cab.cabinetType === 'WALL' || cab.cabinetType === 'WALL_CORNER';
+    const isWall = isWallElevatedType(cab.cabinetType);
     const posZ = isWall ? wallElevZ : 0;
     let placed = false;
 

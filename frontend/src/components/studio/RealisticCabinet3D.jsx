@@ -1,6 +1,13 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
-import { to3DCoordinates, getCornerWingDepthMm } from '../../utils/coordinates';
+import {
+  to3DCoordinates,
+  getCornerWingDepthMm,
+  isBaseCabinetType,
+  isWallCabinetType,
+  isTallCabinetType,
+  isDoubleDoorCabinet
+} from '../../utils/coordinates';
 import { getTerrazzoTexture, getMarbleTexture, getGraniteTexture } from '../../utils/realisticTextures';
 
 export const RealisticCabinet3D = ({
@@ -23,16 +30,10 @@ export const RealisticCabinet3D = ({
   const [widthM, heightM, depthM] = dimensions;
   const isBaseCorner = cabinet.cabinetType === 'CORNER';
   const isWallCorner = cabinet.cabinetType === 'WALL_CORNER';
-  const isBase =
-    !isBaseCorner &&
-    (cabinet.cabinetType === 'BASE' ||
-      cabinet.cabinetType === 'SINK_BASE' ||
-      cabinet.cabinetType === 'HOB_BASE' ||
-      cabinet.cabinetType === 'DRAWER_BASE' ||
-      cabinet.cabinetType === 'ONE_DRAWER_BASE' ||
-      cabinet.cabinetType === 'TWO_DRAWER_BASE');
-  const isWall = cabinet.cabinetType === 'WALL';
-  const isTall = cabinet.cabinetType === 'TALL';
+  const isBase = !isBaseCorner && isBaseCabinetType(cabinet.cabinetType);
+  const isWall = isWallCabinetType(cabinet.cabinetType);
+  const isTall = isTallCabinetType(cabinet.cabinetType);
+  const hasDoubleDoor = isDoubleDoorCabinet(cabinet);
   const wingM = (isBaseCorner || isWallCorner) ? getCornerWingDepthMm(cabinet) / 1000 : depthM;
   const armExtDepthM = Math.max(0.05, depthM - wingM);
   const armExtWidthM = Math.max(0.05, widthM - wingM);
@@ -101,7 +102,7 @@ export const RealisticCabinet3D = ({
 
   // Check if this tall unit is configured as a refrigerator
   const isRefrigerator =
-    isTall &&
+    cabinet.cabinetType === 'TALL' &&
     includeAppliances &&
     (cabinet.notes?.toLowerCase().includes('fridge') ||
       cabinet.notes?.toLowerCase().includes('refrigerator') ||
@@ -238,6 +239,34 @@ export const RealisticCabinet3D = ({
               </mesh>
             </>
           )}
+          {cabinet.cabinetType !== 'ONE_DRAWER_BASE' &&
+            cabinet.cabinetType !== 'TWO_DRAWER_BASE' &&
+            cabinet.cabinetType !== 'DRAWER_BASE' &&
+            cabinet.cabinetType !== 'HOB_BASE' && (
+              hasDoubleDoor ? (
+                <>
+                  {/* Double-Door Center Shadow Seam */}
+                  <mesh position={[0, plinthHeight / 2 - countertopThickness / 2, depthM / 2 + 0.002]}>
+                    <boxGeometry args={[0.006, heightM - plinthHeight - countertopThickness - 0.035, 0.004]} />
+                    <meshStandardMaterial color="#09090b" />
+                  </mesh>
+                  {/* Twin Minimalist Vertical Pull Bars */}
+                  <mesh position={[-Math.min(0.055, widthM * 0.12), heightM * 0.08, depthM / 2 + 0.012]}>
+                    <boxGeometry args={[0.01, 0.18, 0.014]} />
+                    <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
+                  </mesh>
+                  <mesh position={[Math.min(0.055, widthM * 0.12), heightM * 0.08, depthM / 2 + 0.012]}>
+                    <boxGeometry args={[0.01, 0.18, 0.014]} />
+                    <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
+                  </mesh>
+                </>
+              ) : (
+                <mesh position={[widthM * 0.34, heightM * 0.08, depthM / 2 + 0.012]}>
+                  <boxGeometry args={[0.01, 0.18, 0.014]} />
+                  <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
+                </mesh>
+              )
+            )}
 
           {/* E. Countertop Slab with Beveled Nose & Terrazzo/Stone Texture */}
           <mesh
@@ -363,11 +392,34 @@ export const RealisticCabinet3D = ({
               </mesh>
             </group>
           ) : (
-            /* Subtle Finger Pull Bottom Gap */
-            <mesh position={[0, -heightM / 2 + 0.01, depthM / 2 + 0.002]}>
-              <boxGeometry args={[widthM - 0.01, 0.018, 0.01]} />
-              <meshStandardMaterial color="#0f172a" roughness={0.8} />
-            </mesh>
+            <>
+              {/* Subtle Finger Pull Bottom Gap */}
+              <mesh position={[0, -heightM / 2 + 0.01, depthM / 2 + 0.002]}>
+                <boxGeometry args={[widthM - 0.01, 0.018, 0.01]} />
+                <meshStandardMaterial color="#0f172a" roughness={0.8} />
+              </mesh>
+              {hasDoubleDoor ? (
+                <>
+                  <mesh position={[0, 0, depthM / 2 + 0.002]}>
+                    <boxGeometry args={[0.005, heightM - 0.025, 0.004]} />
+                    <meshStandardMaterial color="#09090b" />
+                  </mesh>
+                  <mesh position={[-Math.min(0.055, widthM * 0.12), -heightM * 0.22, depthM / 2 + 0.01]}>
+                    <boxGeometry args={[0.008, 0.14, 0.012]} />
+                    <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
+                  </mesh>
+                  <mesh position={[Math.min(0.055, widthM * 0.12), -heightM * 0.22, depthM / 2 + 0.01]}>
+                    <boxGeometry args={[0.008, 0.14, 0.012]} />
+                    <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
+                  </mesh>
+                </>
+              ) : (
+                <mesh position={[widthM * 0.34, -heightM * 0.22, depthM / 2 + 0.01]}>
+                  <boxGeometry args={[0.008, 0.14, 0.012]} />
+                  <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
+                </mesh>
+              )}
+            </>
           )}
 
           {/* C. Under-Cabinet Warm LED Light Strip (Illuminates Backsplash) */}
@@ -545,11 +597,28 @@ export const RealisticCabinet3D = ({
                 <meshStandardMaterial color="#0f172a" />
               </mesh>
 
-              {/* Sleek Minimalist Vertical Bar Handle */}
-              <mesh position={[widthM / 3.5, 0.1, depthM / 2 + 0.014]}>
-                <boxGeometry args={[0.012, 0.45, 0.015]} />
-                <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-              </mesh>
+              {/* Single vs Double Door Tall Shutters */}
+              {hasDoubleDoor ? (
+                <>
+                  <mesh position={[0, plinthHeight / 2, depthM / 2 + 0.002]}>
+                    <boxGeometry args={[0.006, heightM - plinthHeight - 0.02, 0.004]} />
+                    <meshStandardMaterial color="#09090b" />
+                  </mesh>
+                  <mesh position={[-Math.min(0.06, widthM * 0.12), 0.1, depthM / 2 + 0.014]}>
+                    <boxGeometry args={[0.012, 0.45, 0.015]} />
+                    <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
+                  </mesh>
+                  <mesh position={[Math.min(0.06, widthM * 0.12), 0.1, depthM / 2 + 0.014]}>
+                    <boxGeometry args={[0.012, 0.45, 0.015]} />
+                    <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
+                  </mesh>
+                </>
+              ) : (
+                <mesh position={[widthM / 3.5, 0.1, depthM / 2 + 0.014]}>
+                  <boxGeometry args={[0.012, 0.45, 0.015]} />
+                  <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
+                </mesh>
+              )}
             </group>
           )}
         </group>

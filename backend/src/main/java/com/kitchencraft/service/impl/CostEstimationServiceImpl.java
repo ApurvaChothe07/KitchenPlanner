@@ -129,6 +129,8 @@ public class CostEstimationServiceImpl implements CostEstimationService {
 
             // 3. Countertop Area (Applies only to floor base units)
             boolean isBase = cab.getCabinetType() == CabinetType.BASE ||
+                             cab.getCabinetType() == CabinetType.SINGLE_DOOR_BASE ||
+                             cab.getCabinetType() == CabinetType.DOUBLE_DOOR_BASE ||
                              cab.getCabinetType() == CabinetType.SINK_BASE ||
                              cab.getCabinetType() == CabinetType.HOB_BASE ||
                              cab.getCabinetType() == CabinetType.DRAWER_BASE ||
@@ -161,6 +163,18 @@ public class CostEstimationServiceImpl implements CostEstimationService {
             } else if (cab.getCabinetType() == CabinetType.DRAWER_BASE) {
                 totalDrawerRunnerSets += 3;
                 totalHandles += 3;
+            } else if (cab.getCabinetType() == CabinetType.SINGLE_DOOR_BASE || cab.getCabinetType() == CabinetType.SINGLE_DOOR_WALL) {
+                totalHingesPairs += 1;
+                totalHandles += 1;
+            } else if (cab.getCabinetType() == CabinetType.DOUBLE_DOOR_BASE || cab.getCabinetType() == CabinetType.DOUBLE_DOOR_WALL) {
+                totalHingesPairs += 2;
+                totalHandles += 2;
+            } else if (cab.getCabinetType() == CabinetType.SINGLE_DOOR_TALL) {
+                totalHingesPairs += 2;
+                totalHandles += 1;
+            } else if (cab.getCabinetType() == CabinetType.DOUBLE_DOOR_TALL) {
+                totalHingesPairs += 4;
+                totalHandles += 2;
             } else if (cab.getCabinetType() == CabinetType.WALL) {
                 if (cab.getWidthMm() > 700) {
                     totalLiftUpSets++;

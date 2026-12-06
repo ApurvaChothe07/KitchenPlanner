@@ -8,19 +8,26 @@ import {
   isLightColor,
   isCornerCabinetType,
   isWallElevatedType,
+  isDoubleDoorCabinet,
   getCornerWingDepthMm
 } from '../../utils/coordinates';
 
 const CABINET_COLORS = {
   BASE: { fill: '#1e293b', stroke: '#38bdf8', text: '#f8fafc' },
+  SINGLE_DOOR_BASE: { fill: '#1e293b', stroke: '#38bdf8', text: '#f8fafc' },
+  DOUBLE_DOOR_BASE: { fill: '#1e293b', stroke: '#0ea5e9', text: '#f8fafc' },
   SINK_BASE: { fill: '#0c4a6e', stroke: '#0284c7', text: '#e0f2fe' },
   HOB_BASE: { fill: '#7c2d12', stroke: '#ea580c', text: '#ffedd5' },
   DRAWER_BASE: { fill: '#334155', stroke: '#94a3b8', text: '#f1f5f9' },
   ONE_DRAWER_BASE: { fill: '#334155', stroke: '#38bdf8', text: '#f1f5f9' },
   TWO_DRAWER_BASE: { fill: '#1e293b', stroke: '#60a5fa', text: '#f1f5f9' },
   WALL: { fill: '#1e1b4b', stroke: '#818cf8', text: '#e0e7ff', dash: [4, 4] },
+  SINGLE_DOOR_WALL: { fill: '#1e1b4b', stroke: '#818cf8', text: '#e0e7ff', dash: [4, 4] },
+  DOUBLE_DOOR_WALL: { fill: '#1e1b4b', stroke: '#a5b4fc', text: '#e0e7ff', dash: [4, 4] },
   WALL_CORNER: { fill: '#312e81', stroke: '#818cf8', text: '#e0e7ff', dash: [4, 4] },
   TALL: { fill: '#064e3b', stroke: '#10b981', text: '#d1fae5' },
+  SINGLE_DOOR_TALL: { fill: '#064e3b', stroke: '#10b981', text: '#d1fae5' },
+  DOUBLE_DOOR_TALL: { fill: '#064e3b', stroke: '#34d399', text: '#d1fae5' },
   CORNER: { fill: '#3730a3', stroke: '#6366f1', text: '#ede9fe' }
 };
 
@@ -158,14 +165,33 @@ export const CabinetItem = ({
             shadowOpacity={isSelected ? 0.7 : 0.3}
             cornerRadius={2}
           />
-          {/* Internal Hatch / Door Line indicating front edge */}
-          <Rect
-            x={1}
-            y={depthPx - 4}
-            width={widthPx - 2}
-            height={3}
-            fill={isSelected ? '#22c55e' : isLight ? '#0f172a' : '#94a3b8'}
-          />
+          {/* Internal Hatch / Door Line indicating front edge (Single vs Double Door) */}
+          {isDoubleDoorCabinet(cabinet) ? (
+            <>
+              <Rect
+                x={1}
+                y={depthPx - 4}
+                width={Math.max(2, widthPx / 2 - 3)}
+                height={3}
+                fill={isSelected ? '#22c55e' : isLight ? '#0f172a' : '#94a3b8'}
+              />
+              <Rect
+                x={widthPx / 2 + 2}
+                y={depthPx - 4}
+                width={Math.max(2, widthPx / 2 - 3)}
+                height={3}
+                fill={isSelected ? '#22c55e' : isLight ? '#0f172a' : '#94a3b8'}
+              />
+            </>
+          ) : (
+            <Rect
+              x={1}
+              y={depthPx - 4}
+              width={widthPx - 2}
+              height={3}
+              fill={isSelected ? '#22c55e' : isLight ? '#0f172a' : '#94a3b8'}
+            />
+          )}
         </>
       )}
 
