@@ -467,4 +467,30 @@ class CostEstimationServiceTest {
         assertThat(handleLine.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(3));
         assertThat(response.getCountertopSubtotal()).isGreaterThan(BigDecimal.ZERO);
     }
+
+    @Test
+    @DisplayName("Should include CORNER in countertop area and exclude WALL_CORNER from countertop")
+    void shouldEstimateBaseCornerAndWallCornerCabinets() {
+        DesignCabinet baseCorner = DesignCabinet.builder()
+                .id(12L).design(testDesign).cabinetType(CabinetType.CORNER)
+                .widthMm(900).depthMm(900).heightMm(860).build();
+        DesignCabinet wallCorner = DesignCabinet.builder()
+                .id(13L).design(testDesign).cabinetType(CabinetType.WALL_CORNER)
+                .widthMm(600).depthMm(600).heightMm(720).posZ(1450.0).build();
+
+        testDesign.getCabinets().addAll(List.of(baseCorner, wallCorner));
+
+        when(userRepository.findByEmail(testUser.getEmail())).thenReturn(Optional.of(testUser));
+        when(designRepository.findById(100L)).thenReturn(Optional.of(testDesign));
+        setupDefaultMaterials();
+
+        CostEstimateResponse response = costEstimationService.calculateEstimate(100L, new EstimateRequest(), testUser.getEmail());
+
+        assertThat(response.getTotalCabinetCount()).isEqualTo(2);
+        assertThat(response.getCountertopSubtotal()).isGreaterThan(BigDecimal.ZERO);
+        ItemizedCostResponse hingeLine = response.getLineItems().stream()
+                .filter(i -> i.getItemDescription().contains("Hinges"))
+                .findFirst().orElseThrow();
+        assertThat(hingeLine.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(4));
+    }
 }

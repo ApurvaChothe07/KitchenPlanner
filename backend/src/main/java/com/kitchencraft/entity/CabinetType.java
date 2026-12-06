@@ -3,6 +3,7 @@ package com.kitchencraft.entity;
 public enum CabinetType {
     BASE,
     WALL,
+    WALL_CORNER,
     TALL,
     CORNER,
     SINK_BASE,

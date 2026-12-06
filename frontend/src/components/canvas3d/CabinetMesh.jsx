@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { TransformControls } from '@react-three/drei';
-import { to3DCoordinates, from3DCoordinates, from3DRotation } from '../../utils/coordinates';
+import { to3DCoordinates, from3DCoordinates, from3DRotation, getCornerWingDepthMm } from '../../utils/coordinates';
 
 export const CabinetMesh = ({
   cabinet,
@@ -32,15 +32,21 @@ export const CabinetMesh = ({
   );
 
   const [widthM, heightM, depthM] = dimensions;
+  const isBaseCorner = cabinet.cabinetType === 'CORNER';
+  const isWallCorner = cabinet.cabinetType === 'WALL_CORNER';
   const isBase =
-    cabinet.cabinetType === 'BASE' ||
-    cabinet.cabinetType === 'SINK_BASE' ||
-    cabinet.cabinetType === 'HOB_BASE' ||
-    cabinet.cabinetType === 'DRAWER_BASE' ||
-    cabinet.cabinetType === 'ONE_DRAWER_BASE' ||
-    cabinet.cabinetType === 'TWO_DRAWER_BASE';
+    !isBaseCorner &&
+    (cabinet.cabinetType === 'BASE' ||
+      cabinet.cabinetType === 'SINK_BASE' ||
+      cabinet.cabinetType === 'HOB_BASE' ||
+      cabinet.cabinetType === 'DRAWER_BASE' ||
+      cabinet.cabinetType === 'ONE_DRAWER_BASE' ||
+      cabinet.cabinetType === 'TWO_DRAWER_BASE');
   const isWall = cabinet.cabinetType === 'WALL';
   const isTall = cabinet.cabinetType === 'TALL';
+  const wingM = (isBaseCorner || isWallCorner) ? getCornerWingDepthMm(cabinet) / 1000 : depthM;
+  const armExtDepthM = Math.max(0.05, depthM - wingM);
+  const armExtWidthM = Math.max(0.05, widthM - wingM);
 
   // Synchronize 3D mesh position and rotation with domain state when not actively dragging
   useEffect(() => {
@@ -379,6 +385,74 @@ export const CabinetMesh = ({
             </mesh>
           </group>
         )}
+
+        {/* 5. L-SHAPED BASE CORNER CABINET */}
+        {isBaseCorner && (
+          <group>
+            {/* L-Plinth Arms */}
+            <mesh position={[0, -heightM / 2 + plinthHeight / 2, -depthM / 2 + wingM / 2 - 0.02]}>
+              <boxGeometry args={[widthM - 0.02, plinthHeight, wingM - 0.04]} />
+              <meshStandardMaterial color="#020617" roughness={0.9} />
+            </mesh>
+            <mesh position={[-widthM / 2 + wingM / 2 - 0.02, -heightM / 2 + plinthHeight / 2, armExtDepthM / 2 - 0.01]}>
+              <boxGeometry args={[wingM - 0.04, plinthHeight, armExtDepthM]} />
+              <meshStandardMaterial color="#020617" roughness={0.9} />
+            </mesh>
+
+            {/* Carcass Back Arm + Left Extension Arm (flush non-overlapping join) */}
+            <mesh position={[0, plinthHeight / 2 - countertopThickness / 2, -depthM / 2 + wingM / 2]} castShadow receiveShadow>
+              <boxGeometry args={[widthM, heightM - plinthHeight - countertopThickness, wingM]} />
+              <meshStandardMaterial color={shutterColor} roughness={cabinet.shutterMaterial === 'ACRYLIC' ? 0.2 : 0.6} metalness={0.1} />
+            </mesh>
+            <mesh position={[-widthM / 2 + wingM / 2, plinthHeight / 2 - countertopThickness / 2, wingM / 2]} castShadow receiveShadow>
+              <boxGeometry args={[wingM, heightM - plinthHeight - countertopThickness, armExtDepthM]} />
+              <meshStandardMaterial color={shutterColor} roughness={cabinet.shutterMaterial === 'ACRYLIC' ? 0.2 : 0.6} metalness={0.1} />
+            </mesh>
+
+            {/* L-Countertop Slab */}
+            <mesh position={[0, heightM / 2 - countertopThickness / 2, -depthM / 2 + wingM / 2 + 0.01]} castShadow receiveShadow>
+              <boxGeometry args={[widthM + 0.005, countertopThickness, wingM + 0.02]} />
+              <meshStandardMaterial color={countertopColor} roughness={0.3} metalness={0.2} />
+            </mesh>
+            <mesh position={[-widthM / 2 + wingM / 2 + 0.01, heightM / 2 - countertopThickness / 2, wingM / 2 + 0.01]} castShadow receiveShadow>
+              <boxGeometry args={[wingM + 0.02, countertopThickness, armExtDepthM + 0.005]} />
+              <meshStandardMaterial color={countertopColor} roughness={0.3} metalness={0.2} />
+            </mesh>
+
+            {/* Inner Corner Door Handles (Facing Kitchen Interior) */}
+            <mesh position={[widthM / 2 - armExtWidthM / 2, heightM / 4, -depthM / 2 + wingM + 0.012]}>
+              <boxGeometry args={[0.14, 0.012, 0.018]} />
+              <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+            </mesh>
+            <mesh position={[-widthM / 2 + wingM + 0.012, heightM / 4, depthM / 2 - armExtDepthM / 2]}>
+              <boxGeometry args={[0.018, 0.012, 0.14]} />
+              <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+            </mesh>
+          </group>
+        )}
+
+        {/* 6. L-SHAPED OVERHEAD WALL CORNER CABINET */}
+        {isWallCorner && (
+          <group castShadow receiveShadow>
+            <mesh position={[0, 0, -depthM / 2 + wingM / 2]} castShadow receiveShadow>
+              <boxGeometry args={[widthM, heightM, wingM]} />
+              <meshStandardMaterial color={shutterColor} roughness={cabinet.shutterMaterial === 'ACRYLIC' ? 0.2 : 0.6} />
+            </mesh>
+            <mesh position={[-widthM / 2 + wingM / 2, 0, wingM / 2]} castShadow receiveShadow>
+              <boxGeometry args={[wingM, heightM, armExtDepthM]} />
+              <meshStandardMaterial color={shutterColor} roughness={cabinet.shutterMaterial === 'ACRYLIC' ? 0.2 : 0.6} />
+            </mesh>
+            {/* Handles on both inner overhead faces */}
+            <mesh position={[widthM / 2 - armExtWidthM / 2, -heightM / 3, -depthM / 2 + wingM + 0.01]}>
+              <boxGeometry args={[0.12, 0.01, 0.015]} />
+              <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.2} />
+            </mesh>
+            <mesh position={[-widthM / 2 + wingM + 0.01, -heightM / 3, depthM / 2 - armExtDepthM / 2]}>
+              <boxGeometry args={[0.015, 0.01, 0.12]} />
+              <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.2} />
+            </mesh>
+          </group>
+        )}
       </group>
 
       {/* 5. 3D Precision Transform Gizmo (Attached when Selected) */}
@@ -389,7 +463,7 @@ export const CabinetMesh = ({
           size={0.75}
           showX={transformMode === 'translate'}
           showZ={transformMode === 'translate'}
-          showY={transformMode === 'rotate' || isWall}
+          showY={transformMode === 'rotate' || isWall || isWallCorner}
           translationSnap={snapEnabled ? 0.05 : null}
           rotationSnap={snapEnabled ? Math.PI / 2 : null}
           onMouseDown={() => {

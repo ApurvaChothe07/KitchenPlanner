@@ -716,10 +716,12 @@ export const autoArrangeExistingCabinets = (
 
   // Group cabinets by category
   const tallUnits = [];
+  const cornerBaseUnits = [];
   const sinkUnits = [];
   const hobUnits = [];
   const drawerUnits = [];
   const baseUnits = [];
+  const wallCornerUnits = [];
   const wallUnits = [];
   const otherUnits = [];
 
@@ -727,6 +729,10 @@ export const autoArrangeExistingCabinets = (
     const type = (cab.cabinetType || 'BASE').toUpperCase();
     if (type === 'TALL') {
       tallUnits.push(cab);
+    } else if (type === 'CORNER') {
+      cornerBaseUnits.push(cab);
+    } else if (type === 'WALL_CORNER') {
+      wallCornerUnits.push(cab);
     } else if (type === 'WALL') {
       wallUnits.push(cab);
     } else if (type === 'SINK_BASE') {
@@ -860,8 +866,9 @@ export const autoArrangeExistingCabinets = (
   };
 
   // Combine floor units in ergonomic sequence:
-  // Storage/Tall -> Sink/Wet prep -> Workspace/Prep -> Drawers -> Cooktop/Hob -> Misc
+  // Corner -> Storage/Tall -> Sink/Wet prep -> Workspace/Prep -> Drawers -> Cooktop/Hob -> Misc
   const floorUnits = [
+    ...cornerBaseUnits,
     ...tallUnits,
     ...sinkUnits,
     ...baseUnits,
@@ -1125,7 +1132,15 @@ export const autoArrangeExistingCabinets = (
     }
   }
 
-  // 2. Arrange Overhead Wall Units along perimeter walls
+  // 2. Arrange Overhead Wall Units along perimeter walls (place L-corner overheads first)
+  wallCornerUnits.forEach((wc) => {
+    if (!tryPlaceCab(wc, 0, 0, wallElevZ, 0)) {
+      if (!tryPlaceCab(wc, Math.max(0, roomWidthMm - wc.depthMm), 0, wallElevZ, 90)) {
+        placeOnTopWall(wc, 0, wallElevZ);
+      }
+    }
+  });
+
   switch (layoutType) {
     case 'STRAIGHT': {
       let wallX = 0;
@@ -1301,7 +1316,7 @@ export const autoArrangeExistingCabinets = (
   const unplaced = cabinets.filter((c) => !placedSet.has(c));
 
   unplaced.forEach((cab) => {
-    const isWall = cab.cabinetType === 'WALL';
+    const isWall = cab.cabinetType === 'WALL' || cab.cabinetType === 'WALL_CORNER';
     const posZ = isWall ? wallElevZ : 0;
     let placed = false;
 

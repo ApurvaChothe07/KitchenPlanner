@@ -1,6 +1,15 @@
 import React, { useRef } from 'react';
-import { Group, Rect, Text } from 'react-konva';
-import { mmToPx, pxToMm, snapToGridMm, clampWithinRoom, isLightColor } from '../../utils/coordinates';
+import { Group, Rect, Text, Line } from 'react-konva';
+import {
+  mmToPx,
+  pxToMm,
+  snapToGridMm,
+  clampWithinRoom,
+  isLightColor,
+  isCornerCabinetType,
+  isWallElevatedType,
+  getCornerWingDepthMm
+} from '../../utils/coordinates';
 
 const CABINET_COLORS = {
   BASE: { fill: '#1e293b', stroke: '#38bdf8', text: '#f8fafc' },
@@ -10,6 +19,7 @@ const CABINET_COLORS = {
   ONE_DRAWER_BASE: { fill: '#334155', stroke: '#38bdf8', text: '#f1f5f9' },
   TWO_DRAWER_BASE: { fill: '#1e293b', stroke: '#60a5fa', text: '#f1f5f9' },
   WALL: { fill: '#1e1b4b', stroke: '#818cf8', text: '#e0e7ff', dash: [4, 4] },
+  WALL_CORNER: { fill: '#312e81', stroke: '#818cf8', text: '#e0e7ff', dash: [4, 4] },
   TALL: { fill: '#064e3b', stroke: '#10b981', text: '#d1fae5' },
   CORNER: { fill: '#3730a3', stroke: '#6366f1', text: '#ede9fe' }
 };
@@ -76,6 +86,16 @@ export const CabinetItem = ({
     onMove(cabinet.id, clamped.posX, clamped.posY);
   };
 
+  const isLCorner = isCornerCabinetType(cabinet.cabinetType);
+  const wingDepthPx = isLCorner ? mmToPx(getCornerWingDepthMm(cabinet), scale) : depthPx;
+  const strokeColor = isColliding
+    ? '#ef4444' // Red if overlapping
+    : isSelected
+    ? '#22c55e' // Bright Green if selected
+    : isLight
+    ? '#475569'
+    : colorConfig.stroke;
+
   return (
     <Group
       ref={groupRef}
@@ -95,36 +115,59 @@ export const CabinetItem = ({
       }}
       onDragEnd={handleDragEnd}
     >
-      {/* Cabinet Body Rect */}
-      <Rect
-        width={widthPx}
-        height={depthPx}
-        fill={cabinetFill}
-        stroke={
-          isColliding
-            ? '#ef4444' // Red if overlapping
-            : isSelected
-            ? '#22c55e' // Bright Green if selected
-            : isLight
-            ? '#475569'
-            : colorConfig.stroke
-        }
-        strokeWidth={isSelected ? 3 : isColliding ? 3 : 1.5}
-        dash={colorConfig.dash || []}
-        shadowColor={isColliding ? '#ef4444' : isSelected ? '#22c55e' : '#000000'}
-        shadowBlur={isSelected ? 10 : 4}
-        shadowOpacity={isSelected ? 0.7 : 0.3}
-        cornerRadius={2}
-      />
-
-      {/* Internal Hatch / Door Line indicating front edge */}
-      <Rect
-        x={1}
-        y={depthPx - 4}
-        width={widthPx - 2}
-        height={3}
-        fill={isSelected ? '#22c55e' : isLight ? '#0f172a' : '#94a3b8'}
-      />
+      {/* Cabinet Body: L-Shaped Polygon for CORNER / WALL_CORNER, Rectangle for Standard */}
+      {isLCorner && wingDepthPx < widthPx && wingDepthPx < depthPx ? (
+        <>
+          <Line
+            points={[
+              0, 0,
+              widthPx, 0,
+              widthPx, wingDepthPx,
+              wingDepthPx, wingDepthPx,
+              wingDepthPx, depthPx,
+              0, depthPx
+            ]}
+            closed
+            fill={cabinetFill}
+            stroke={strokeColor}
+            strokeWidth={isSelected ? 3 : isColliding ? 3 : 1.5}
+            dash={colorConfig.dash || []}
+            shadowColor={isColliding ? '#ef4444' : isSelected ? '#22c55e' : '#000000'}
+            shadowBlur={isSelected ? 10 : 4}
+            shadowOpacity={isSelected ? 0.7 : 0.3}
+          />
+          {/* Inner L-shaped door front accents */}
+          <Line
+            points={[widthPx - 2, wingDepthPx - 3, wingDepthPx - 3, wingDepthPx - 3, wingDepthPx - 3, depthPx - 2]}
+            stroke={isSelected ? '#22c55e' : isLight ? '#0f172a' : '#94a3b8'}
+            strokeWidth={2.5}
+            listening={false}
+          />
+        </>
+      ) : (
+        <>
+          <Rect
+            width={widthPx}
+            height={depthPx}
+            fill={cabinetFill}
+            stroke={strokeColor}
+            strokeWidth={isSelected ? 3 : isColliding ? 3 : 1.5}
+            dash={colorConfig.dash || []}
+            shadowColor={isColliding ? '#ef4444' : isSelected ? '#22c55e' : '#000000'}
+            shadowBlur={isSelected ? 10 : 4}
+            shadowOpacity={isSelected ? 0.7 : 0.3}
+            cornerRadius={2}
+          />
+          {/* Internal Hatch / Door Line indicating front edge */}
+          <Rect
+            x={1}
+            y={depthPx - 4}
+            width={widthPx - 2}
+            height={3}
+            fill={isSelected ? '#22c55e' : isLight ? '#0f172a' : '#94a3b8'}
+          />
+        </>
+      )}
 
       {/* Label: Type & Dimensions */}
       {widthPx > 35 && depthPx > 25 && (
@@ -132,7 +175,7 @@ export const CabinetItem = ({
           <Text
             x={4}
             y={4}
-            text={cabinet.cabinetType.replace(/_/g, ' ')}
+            text={isLCorner ? (cabinet.cabinetType === 'WALL_CORNER' ? 'L-WALL CORNER' : 'L-CORNER') : cabinet.cabinetType.replace(/_/g, ' ')}
             fontSize={Math.max(8, Math.min(11, widthPx / 8))}
             fill={textColor}
             fontStyle="bold"
@@ -140,7 +183,7 @@ export const CabinetItem = ({
           />
           <Text
             x={4}
-            y={depthPx - 16}
+            y={isLCorner ? Math.max(16, wingDepthPx - 16) : depthPx - 16}
             text={`${cabinet.widthMm}×${cabinet.depthMm}`}
             fontSize={Math.max(8, Math.min(10, widthPx / 8))}
             fill={subtextColor}
@@ -150,7 +193,7 @@ export const CabinetItem = ({
       )}
 
       {/* Elevation tag for Wall cabinets */}
-      {cabinet.cabinetType === 'WALL' && widthPx > 50 && (
+      {isWallElevatedType(cabinet.cabinetType) && widthPx > 50 && (
         <Text
           x={widthPx - 45}
           y={4}

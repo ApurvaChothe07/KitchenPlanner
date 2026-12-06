@@ -28,11 +28,82 @@ export const clampWithinRoom = (posX, posY, widthMm, depthMm, roomWidthMm, roomL
   };
 };
 
+export const isCornerCabinetType = (cabinetType) =>
+  cabinetType === 'CORNER' || cabinetType === 'WALL_CORNER';
+
+export const isWallElevatedType = (cabinetType) =>
+  cabinetType === 'WALL' || cabinetType === 'WALL_CORNER';
+
+export const getCornerWingDepthMm = (cabinet) => {
+  const minDim = Math.min(cabinet.widthMm || 900, cabinet.depthMm || 900);
+  if (cabinet.cabinetType === 'WALL_CORNER') {
+    return Math.min(350, Math.round(minDim * 0.6));
+  }
+  return Math.min(600, Math.round(minDim * 0.67));
+};
+
+const transformLocalRectByRotation = (lx, ly, lw, ld, widthMm, depthMm, rotation = 0) => {
+  switch (((rotation % 360) + 360) % 360) {
+    case 90:
+      return { x: depthMm - (ly + ld), y: lx, w: ld, d: lw };
+    case 180:
+      return { x: widthMm - (lx + lw), y: depthMm - (ly + ld), w: lw, d: ld };
+    case 270:
+      return { x: ly, y: widthMm - (lx + lw), w: ld, d: lw };
+    default:
+      return { x: lx, y: ly, w: lw, d: ld };
+  }
+};
+
+/**
+ * Returns world-space 2D floor rectangles (mm) occupied by a cabinet.
+ * L-shaped CORNER and WALL_CORNER units decompose into two perpendicular arms
+ * so the open inner front corner remains non-blocking.
+ */
+export const getCabinetFloorRects = (cabinet) => {
+  const w = cabinet.widthMm || 600;
+  const d = cabinet.depthMm || 600;
+  const rot = cabinet.rotation || 0;
+
+  if (!isCornerCabinetType(cabinet.cabinetType)) {
+    const isRot = rot === 90 || rot === 270;
+    const effW = isRot ? d : w;
+    const effD = isRot ? w : d;
+    return [{
+      left: cabinet.posX,
+      top: cabinet.posY,
+      right: cabinet.posX + effW,
+      bottom: cabinet.posY + effD
+    }];
+  }
+
+  const wing = getCornerWingDepthMm(cabinet);
+  if (wing >= w || wing >= d) {
+    const isRot = rot === 90 || rot === 270;
+    return [{
+      left: cabinet.posX,
+      top: cabinet.posY,
+      right: cabinet.posX + (isRot ? d : w),
+      bottom: cabinet.posY + (isRot ? w : d)
+    }];
+  }
+
+  const arm1 = transformLocalRectByRotation(0, 0, w, wing, w, d, rot);
+  const arm2 = transformLocalRectByRotation(0, wing, wing, d - wing, w, d, rot);
+
+  return [arm1, arm2].map((arm) => ({
+    left: cabinet.posX + arm.x,
+    top: cabinet.posY + arm.y,
+    right: cabinet.posX + arm.x + arm.w,
+    bottom: cabinet.posY + arm.y + arm.d
+  }));
+};
+
 /**
  * Axis-Aligned Bounding Box (AABB) 2D Collision Detection
  * Checks if cabinetA and cabinetB overlap in floor space.
  * Wall cabinets (Z >= 1400mm) do not collide with Base cabinets (Z < 1000mm).
- * Takes cabinet rotation into account for effective footprint.
+ * Supports both rectangular and L-shaped CORNER / WALL_CORNER cabinets.
  */
 export const isCabinetColliding = (cabA, cabB) => {
   // If exact same object instance in memory, do not collide with self
@@ -40,8 +111,8 @@ export const isCabinetColliding = (cabA, cabB) => {
 
   // Vertical elevation check:
   // If vertical ranges do not overlap (e.g. overhead wall cabinet above standard base cabinet), no collision
-  const aHeight = cabA.heightMm || (cabA.cabinetType === 'TALL' ? 2100 : cabA.cabinetType === 'WALL' ? 720 : 860);
-  const bHeight = cabB.heightMm || (cabB.cabinetType === 'TALL' ? 2100 : cabB.cabinetType === 'WALL' ? 720 : 860);
+  const aHeight = cabA.heightMm || (cabA.cabinetType === 'TALL' ? 2100 : isWallElevatedType(cabA.cabinetType) ? 720 : 860);
+  const bHeight = cabB.heightMm || (cabB.cabinetType === 'TALL' ? 2100 : isWallElevatedType(cabB.cabinetType) ? 720 : 860);
   const aBottomZ = cabA.posZ || 0;
   const aTopZ = aBottomZ + aHeight;
   const bBottomZ = cabB.posZ || 0;
@@ -51,26 +122,17 @@ export const isCabinetColliding = (cabA, cabB) => {
     return false; // Non-overlapping vertical elevation
   }
 
-  const isARot = cabA.rotation === 90 || cabA.rotation === 270;
-  const aW = isARot ? cabA.depthMm : cabA.widthMm;
-  const aD = isARot ? cabA.widthMm : cabA.depthMm;
+  const rectsA = getCabinetFloorRects(cabA);
+  const rectsB = getCabinetFloorRects(cabB);
 
-  const isBRot = cabB.rotation === 90 || cabB.rotation === 270;
-  const bW = isBRot ? cabB.depthMm : cabB.widthMm;
-  const bD = isBRot ? cabB.widthMm : cabB.depthMm;
-
-  // 2D floor AABB check
-  const aLeft = cabA.posX;
-  const aRight = cabA.posX + aW;
-  const aTop = cabA.posY;
-  const aBottom = cabA.posY + aD;
-
-  const bLeft = cabB.posX;
-  const bRight = cabB.posX + bW;
-  const bTop = cabB.posY;
-  const bBottom = cabB.posY + bD;
-
-  return (aLeft < bRight && aRight > bLeft && aTop < bBottom && aBottom > bTop);
+  for (const rA of rectsA) {
+    for (const rB of rectsB) {
+      if (rA.left < rB.right && rA.right > rB.left && rA.top < rB.bottom && rA.bottom > rB.top) {
+        return true;
+      }
+    }
+  }
+  return false;
 };
 
 // Check if a target cabinet collides with any other cabinet in the design
@@ -155,7 +217,7 @@ export const from3DCoordinates = (
   let posZ = Math.round(centerZElevationMm - cabinet.heightMm / 2);
 
   // For Base/Tall cabinets, posZ sits on the floor (0)
-  if (cabinet.cabinetType !== 'WALL') {
+  if (!isWallElevatedType(cabinet.cabinetType)) {
     posZ = 0;
   } else {
     posZ = Math.max(0, posZ);
@@ -165,7 +227,7 @@ export const from3DCoordinates = (
   if (snapGrid && stepMm > 0) {
     posX = snapToGridMm(posX, stepMm);
     posY = snapToGridMm(posY, stepMm);
-    if (cabinet.cabinetType === 'WALL') {
+    if (isWallElevatedType(cabinet.cabinetType)) {
       posZ = snapToGridMm(posZ, stepMm);
     }
   }
@@ -339,6 +401,30 @@ export const PREDEFINED_CABINETS = [
         shutterMaterial: 'ACRYLIC',
         finishColor: '#334155',
         notes: 'Wide dual-stack tandem drawers for dinnerware and pots'
+      },
+      {
+        cabinetType: 'CORNER',
+        name: 'L-Corner Carousel Base',
+        widthMm: 900,
+        depthMm: 900,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#475569',
+        notes: '90° L-shaped corner base cabinet with 360° carousel swing trays'
+      },
+      {
+        cabinetType: 'CORNER',
+        name: 'L-Corner Magic Pull-Out',
+        widthMm: 1000,
+        depthMm: 1000,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#334155',
+        notes: 'Wide 90° L-shaped corner cabinet with dual magic-corner pull-out baskets'
       }
     ]
   },
@@ -380,6 +466,18 @@ export const PREDEFINED_CABINETS = [
         shutterMaterial: 'ACRYLIC',
         finishColor: '#cbd5e1',
         notes: 'Wide bi-fold lift-up wall cabinet'
+      },
+      {
+        cabinetType: 'WALL_CORNER',
+        name: 'L-Corner Overhead Wall',
+        widthMm: 600,
+        depthMm: 600,
+        heightMm: 720,
+        posZ: 1450,
+        carcassMaterial: 'MDF',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#94a3b8',
+        notes: '90° L-shaped overhead wall corner cabinet with bi-fold doors'
       }
     ]
   },

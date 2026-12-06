@@ -169,6 +169,12 @@ public class CostEstimationServiceImpl implements CostEstimationService {
                     totalHingesPairs += 1;
                     totalHandles += 1;
                 }
+            } else if (cab.getCabinetType() == CabinetType.WALL_CORNER) {
+                totalHingesPairs += 2; // Bi-fold corner overhead door hinges
+                totalHandles += 1;
+            } else if (cab.getCabinetType() == CabinetType.CORNER) {
+                totalHingesPairs += 2; // Bi-fold corner carousel/magic-corner hinges
+                totalHandles += 2;
             } else if (cab.getCabinetType() == CabinetType.TALL) {
                 totalHingesPairs += 3;
                 totalHandles += 2;

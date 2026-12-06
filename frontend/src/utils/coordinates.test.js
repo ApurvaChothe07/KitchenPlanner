@@ -9,6 +9,7 @@ import {
   to3DCoordinates,
   from3DCoordinates,
   from3DRotation,
+  getCabinetFloorRects,
   PREDEFINED_CABINETS
 } from './coordinates.js';
 import { autoArrangeExistingCabinets, generateLayoutCabinets } from './layoutTemplates.js';
@@ -233,13 +234,37 @@ const extraCabinetsToTest = [
   { id: 905, cabinetType: 'DRAWER_BASE', widthMm: 600, depthMm: 600, heightMm: 860, posX: 100, posY: 100 },
   { id: 906, cabinetType: 'HOB_BASE', widthMm: 900, depthMm: 600, heightMm: 860, posX: 100, posY: 100 },
   { id: 907, cabinetType: 'ONE_DRAWER_BASE', widthMm: 600, depthMm: 600, heightMm: 860, posX: 100, posY: 100 },
-  { id: 908, cabinetType: 'TWO_DRAWER_BASE', widthMm: 900, depthMm: 600, heightMm: 860, posX: 100, posY: 100 }
+  { id: 908, cabinetType: 'TWO_DRAWER_BASE', widthMm: 900, depthMm: 600, heightMm: 860, posX: 100, posY: 100 },
+  { id: 909, cabinetType: 'CORNER', widthMm: 900, depthMm: 900, heightMm: 860, posX: 0, posY: 0 },
+  { id: 910, cabinetType: 'WALL_CORNER', widthMm: 600, depthMm: 600, heightMm: 720, posZ: 1450, posX: 0, posY: 0 }
 ];
 
-// Verify catalog contains 1-Drawer and 2-Drawer cabinet options
+// Verify catalog contains 1-Drawer, 2-Drawer, and L-Corner cabinet options
 const baseCatalogItems = PREDEFINED_CABINETS.find((c) => c.category === 'Base Cabinets').items;
+const wallCatalogItems = PREDEFINED_CABINETS.find((c) => c.category === 'Wall Cabinets (Overhead)').items;
 assert.ok(baseCatalogItems.some((item) => item.cabinetType === 'ONE_DRAWER_BASE'), 'Catalog must include 1-Drawer options');
 assert.ok(baseCatalogItems.some((item) => item.cabinetType === 'TWO_DRAWER_BASE'), 'Catalog must include 2-Drawer options');
+assert.ok(baseCatalogItems.some((item) => item.cabinetType === 'CORNER'), 'Catalog must include L-Corner Base options');
+assert.ok(wallCatalogItems.some((item) => item.cabinetType === 'WALL_CORNER'), 'Catalog must include L-Corner Wall options');
+
+// Verify L-Shaped CORNER geometry leaves inner open quadrant non-colliding while detecting arm overlap
+const lCornerCab = { id: 950, cabinetType: 'CORNER', widthMm: 900, depthMm: 900, heightMm: 860, posX: 0, posY: 0, rotation: 0 };
+assert.strictEqual(getCabinetFloorRects(lCornerCab).length, 2, 'L-Corner should decompose into 2 floor arms');
+assert.strictEqual(
+  isCabinetColliding(lCornerCab, { id: 951, cabinetType: 'BASE', widthMm: 250, depthMm: 250, heightMm: 860, posX: 650, posY: 650 }),
+  false,
+  'Inner open corner notch (650,650) must NOT collide with 900x900 L-Corner'
+);
+assert.strictEqual(
+  isCabinetColliding(lCornerCab, { id: 952, cabinetType: 'BASE', widthMm: 600, depthMm: 600, heightMm: 860, posX: 650, posY: 0 }),
+  true,
+  'Cabinet overlapping back arm (650,0) MUST collide with 900x900 L-Corner'
+);
+assert.strictEqual(
+  isCabinetColliding(lCornerCab, { id: 953, cabinetType: 'BASE', widthMm: 600, depthMm: 600, heightMm: 860, posX: 900, posY: 0 }),
+  false,
+  'Adjacent cabinet starting at x=900 must NOT collide with 900x900 L-Corner'
+);
 
 ['STRAIGHT', 'L_SHAPED', 'U_SHAPED', 'PARALLEL', 'ISLAND'].forEach((layout) => {
   const starters = generateLayoutCabinets(layout, 4500, 3600, 2800);

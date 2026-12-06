@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import * as THREE from 'three';
-import { to3DCoordinates } from '../../utils/coordinates';
+import { to3DCoordinates, getCornerWingDepthMm } from '../../utils/coordinates';
 import { getTerrazzoTexture, getMarbleTexture, getGraniteTexture } from '../../utils/realisticTextures';
 
 export const RealisticCabinet3D = ({
@@ -21,15 +21,21 @@ export const RealisticCabinet3D = ({
   );
 
   const [widthM, heightM, depthM] = dimensions;
+  const isBaseCorner = cabinet.cabinetType === 'CORNER';
+  const isWallCorner = cabinet.cabinetType === 'WALL_CORNER';
   const isBase =
-    cabinet.cabinetType === 'BASE' ||
-    cabinet.cabinetType === 'SINK_BASE' ||
-    cabinet.cabinetType === 'HOB_BASE' ||
-    cabinet.cabinetType === 'DRAWER_BASE' ||
-    cabinet.cabinetType === 'ONE_DRAWER_BASE' ||
-    cabinet.cabinetType === 'TWO_DRAWER_BASE';
+    !isBaseCorner &&
+    (cabinet.cabinetType === 'BASE' ||
+      cabinet.cabinetType === 'SINK_BASE' ||
+      cabinet.cabinetType === 'HOB_BASE' ||
+      cabinet.cabinetType === 'DRAWER_BASE' ||
+      cabinet.cabinetType === 'ONE_DRAWER_BASE' ||
+      cabinet.cabinetType === 'TWO_DRAWER_BASE');
   const isWall = cabinet.cabinetType === 'WALL';
   const isTall = cabinet.cabinetType === 'TALL';
+  const wingM = (isBaseCorner || isWallCorner) ? getCornerWingDepthMm(cabinet) / 1000 : depthM;
+  const armExtDepthM = Math.max(0.05, depthM - wingM);
+  const armExtWidthM = Math.max(0.05, widthM - wingM);
 
   // Determine Shutter Color:
   // In 'CUSTOM' mode (default), reflect each component's individual 3D color (finishColor)
@@ -546,6 +552,75 @@ export const RealisticCabinet3D = ({
               </mesh>
             </group>
           )}
+        </group>
+      )}
+
+      {/* ============================================================ */}
+      {/* 4. L-SHAPED CORNER UNITS (Base Carousel / Overhead Wall)     */}
+      {/* ============================================================ */}
+      {isBaseCorner && (
+        <group>
+          {/* L-Plinth */}
+          <mesh position={[0, -heightM / 2 + plinthHeight / 2, -depthM / 2 + wingM / 2 - 0.025]} castShadow receiveShadow>
+            <boxGeometry args={[widthM - 0.01, plinthHeight, wingM - 0.05]} />
+            <meshStandardMaterial color="#020617" roughness={0.9} />
+          </mesh>
+          <mesh position={[-widthM / 2 + wingM / 2 - 0.025, -heightM / 2 + plinthHeight / 2, armExtDepthM / 2 - 0.01]} castShadow receiveShadow>
+            <boxGeometry args={[wingM - 0.05, plinthHeight, armExtDepthM]} />
+            <meshStandardMaterial color="#020617" roughness={0.9} />
+          </mesh>
+
+          {/* L-Carcass & PBR Acrylic/Laminate Shutters */}
+          <mesh position={[0, plinthHeight / 2 - countertopThickness / 2, -depthM / 2 + wingM / 2]} castShadow receiveShadow>
+            <boxGeometry args={[widthM - 0.004, heightM - plinthHeight - countertopThickness, wingM]} />
+            <meshPhysicalMaterial color={shutterColor} roughness={physicalProps.roughness} metalness={physicalProps.metalness} clearcoat={physicalProps.clearcoat} clearcoatRoughness={physicalProps.clearcoatRoughness} />
+          </mesh>
+          <mesh position={[-widthM / 2 + wingM / 2, plinthHeight / 2 - countertopThickness / 2, wingM / 2]} castShadow receiveShadow>
+            <boxGeometry args={[wingM, heightM - plinthHeight - countertopThickness, armExtDepthM - 0.004]} />
+            <meshPhysicalMaterial color={shutterColor} roughness={physicalProps.roughness} metalness={physicalProps.metalness} clearcoat={physicalProps.clearcoat} clearcoatRoughness={physicalProps.clearcoatRoughness} />
+          </mesh>
+
+          {/* Gola Handleless Shadow Gaps along inner L edges */}
+          <mesh position={[widthM / 2 - armExtWidthM / 2, heightM / 2 - countertopThickness - 0.025, -depthM / 2 + wingM + 0.002]}>
+            <boxGeometry args={[armExtWidthM, 0.025, 0.02]} />
+            <meshStandardMaterial color="#09090b" roughness={0.7} />
+          </mesh>
+          <mesh position={[-widthM / 2 + wingM + 0.002, heightM / 2 - countertopThickness - 0.025, depthM / 2 - armExtDepthM / 2]}>
+            <boxGeometry args={[0.02, 0.025, armExtDepthM]} />
+            <meshStandardMaterial color="#09090b" roughness={0.7} />
+          </mesh>
+
+          {/* Textured L-Countertop Slab */}
+          <mesh position={[0, heightM / 2 - countertopThickness / 2, -depthM / 2 + wingM / 2 + 0.015]} castShadow receiveShadow>
+            <boxGeometry args={[widthM + 0.004, countertopThickness, wingM + 0.03]} />
+            <meshStandardMaterial map={countertopMap} color={countertopColor} roughness={0.25} metalness={0.15} />
+          </mesh>
+          <mesh position={[-widthM / 2 + wingM / 2 + 0.015, heightM / 2 - countertopThickness / 2, wingM / 2 + 0.015]} castShadow receiveShadow>
+            <boxGeometry args={[wingM + 0.03, countertopThickness, armExtDepthM + 0.004]} />
+            <meshStandardMaterial map={countertopMap} color={countertopColor} roughness={0.25} metalness={0.15} />
+          </mesh>
+        </group>
+      )}
+
+      {isWallCorner && (
+        <group castShadow receiveShadow>
+          <mesh position={[0, 0, -depthM / 2 + wingM / 2]} castShadow receiveShadow>
+            <boxGeometry args={[widthM - 0.004, heightM, wingM]} />
+            <meshPhysicalMaterial color={shutterColor} roughness={physicalProps.roughness} metalness={physicalProps.metalness} clearcoat={physicalProps.clearcoat} clearcoatRoughness={physicalProps.clearcoatRoughness} />
+          </mesh>
+          <mesh position={[-widthM / 2 + wingM / 2, 0, wingM / 2]} castShadow receiveShadow>
+            <boxGeometry args={[wingM, heightM, armExtDepthM - 0.004]} />
+            <meshPhysicalMaterial color={shutterColor} roughness={physicalProps.roughness} metalness={physicalProps.metalness} clearcoat={physicalProps.clearcoat} clearcoatRoughness={physicalProps.clearcoatRoughness} />
+          </mesh>
+          {/* Under-cabinet warm LED strip along L arms */}
+          <mesh position={[0, -heightM / 2 - 0.005, -depthM / 2 + wingM * 0.5]}>
+            <boxGeometry args={[widthM * 0.9, 0.006, 0.02]} />
+            <meshBasicMaterial color="#fef08a" />
+          </mesh>
+          <mesh position={[-widthM / 2 + wingM * 0.5, -heightM / 2 - 0.005, wingM / 2]}>
+            <boxGeometry args={[0.02, 0.006, armExtDepthM * 0.9]} />
+            <meshBasicMaterial color="#fef08a" />
+          </mesh>
         </group>
       )}
     </group>
