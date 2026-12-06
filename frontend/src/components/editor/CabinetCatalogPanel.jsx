@@ -17,18 +17,28 @@ export const CabinetCatalogPanel = ({ onAddCabinet }) => {
         </p>
 
         {/* Category Tabs */}
-        <div className="flex space-x-1 mt-3 bg-slate-800/60 p-1 rounded-lg text-xs">
+        <div className="grid grid-cols-3 gap-1 mt-3 bg-slate-800/60 p-1 rounded-lg text-xs">
           {PREDEFINED_CABINETS.map((cat, idx) => (
             <button
               key={cat.category}
               onClick={() => setActiveTab(idx)}
-              className={`flex-1 py-1 px-2 rounded-md transition text-[11px] font-medium ${
+              className={`py-1 px-2 rounded-md transition text-[11px] font-medium ${
                 activeTab === idx
                   ? 'bg-slate-700 text-white shadow-sm'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              {idx === 0 ? 'Base' : idx === 1 ? 'Wall' : idx === 2 ? 'Tall' : 'Glass'}
+              {idx === 0
+                ? 'Base'
+                : idx === 1
+                ? 'Wall'
+                : idx === 2
+                ? 'Tall'
+                : idx === 3
+                ? 'Glass'
+                : idx === 4
+                ? 'Mesh'
+                : 'Rolling'}
             </button>
           ))}
         </div>
@@ -54,6 +64,16 @@ export const CabinetCatalogPanel = ({ onAddCabinet }) => {
                   {item.shutterMaterial === 'GLASS' && (
                     <span className="text-[9px] bg-sky-950/80 text-sky-300 px-1.5 py-0.5 rounded border border-sky-600/50 font-medium">
                       GLASS
+                    </span>
+                  )}
+                  {item.shutterMaterial === 'MESH_DRAWER' && (
+                    <span className="text-[9px] bg-amber-950/80 text-amber-300 px-1.5 py-0.5 rounded border border-amber-600/50 font-medium">
+                      MESH
+                    </span>
+                  )}
+                  {item.shutterMaterial === 'ROLLING_SHUTTER' && (
+                    <span className="text-[9px] bg-emerald-950/80 text-emerald-300 px-1.5 py-0.5 rounded border border-emerald-600/50 font-medium">
+                      ROLLING
                     </span>
                   )}
                   <span className="text-[10px] bg-slate-900 px-1.5 py-0.5 rounded text-slate-400 border border-slate-700">

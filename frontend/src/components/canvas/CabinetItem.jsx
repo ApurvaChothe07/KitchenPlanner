@@ -10,6 +10,8 @@ import {
   isWallElevatedType,
   isDoubleDoorCabinet,
   isGlassDoorCabinet,
+  isMeshDrawerCabinet,
+  isRollingShutterCabinet,
   getCornerWingDepthMm
 } from '../../utils/coordinates';
 
@@ -96,17 +98,35 @@ export const CabinetItem = ({
 
   const isLCorner = isCornerCabinetType(cabinet.cabinetType);
   const isGlass = isGlassDoorCabinet(cabinet);
+  const isMesh = isMeshDrawerCabinet(cabinet);
+  const isRolling = isRollingShutterCabinet(cabinet);
   const wingDepthPx = isLCorner ? mmToPx(getCornerWingDepthMm(cabinet), scale) : depthPx;
-  const frontAccentColor = isSelected ? '#22c55e' : isGlass ? '#38bdf8' : isLight ? '#0f172a' : '#94a3b8';
+  const frontAccentColor = isSelected
+    ? '#22c55e'
+    : isGlass
+    ? '#38bdf8'
+    : isMesh
+    ? '#f59e0b'
+    : isRolling
+    ? '#cbd5e1'
+    : isLight
+    ? '#0f172a'
+    : '#94a3b8';
   const strokeColor = isColliding
     ? '#ef4444' // Red if overlapping
     : isSelected
     ? '#22c55e' // Bright Green if selected
     : isGlass
     ? '#38bdf8'
+    : isMesh
+    ? '#f59e0b'
+    : isRolling
+    ? '#94a3b8'
     : isLight
     ? '#475569'
     : colorConfig.stroke;
+  const shutterTag = isGlass ? 'GLASS' : isMesh ? 'MESH' : isRolling ? 'ROLL' : '';
+  const frontDash = isMesh ? [4, 3] : isRolling ? [2, 2] : undefined;
 
   return (
     <Group
@@ -152,7 +172,8 @@ export const CabinetItem = ({
           <Line
             points={[widthPx - 2, wingDepthPx - 3, wingDepthPx - 3, wingDepthPx - 3, wingDepthPx - 3, depthPx - 2]}
             stroke={frontAccentColor}
-            strokeWidth={isGlass ? 3.5 : 2.5}
+            strokeWidth={shutterTag ? 3.5 : 2.5}
+            dash={frontDash}
             listening={false}
           />
         </>
@@ -170,8 +191,8 @@ export const CabinetItem = ({
             shadowOpacity={isSelected ? 0.7 : 0.3}
             cornerRadius={2}
           />
-          {/* Internal Hatch / Door Line indicating front edge (Single vs Double Door & Glass) */}
-          {isDoubleDoorCabinet(cabinet) ? (
+          {/* Internal Hatch / Door Line indicating front edge */}
+          {isDoubleDoorCabinet(cabinet) && !isRolling ? (
             <>
               <Rect
                 x={1}
@@ -189,12 +210,12 @@ export const CabinetItem = ({
               />
             </>
           ) : (
-            <Rect
-              x={1}
-              y={depthPx - 4}
-              width={widthPx - 2}
-              height={3}
-              fill={frontAccentColor}
+            <Line
+              points={[1, depthPx - 3, widthPx - 1, depthPx - 3]}
+              stroke={frontAccentColor}
+              strokeWidth={3}
+              dash={frontDash}
+              listening={false}
             />
           )}
         </>
@@ -215,9 +236,9 @@ export const CabinetItem = ({
           <Text
             x={4}
             y={isLCorner ? Math.max(16, wingDepthPx - 16) : depthPx - 16}
-            text={isGlass ? `${cabinet.widthMm}×${cabinet.depthMm} · GLASS` : `${cabinet.widthMm}×${cabinet.depthMm}`}
+            text={shutterTag ? `${cabinet.widthMm}×${cabinet.depthMm} · ${shutterTag}` : `${cabinet.widthMm}×${cabinet.depthMm}`}
             fontSize={Math.max(8, Math.min(10, widthPx / 8))}
-            fill={isGlass ? '#38bdf8' : subtextColor}
+            fill={isGlass ? '#38bdf8' : isMesh ? '#f59e0b' : isRolling ? '#cbd5e1' : subtextColor}
             listening={false}
           />
         </>

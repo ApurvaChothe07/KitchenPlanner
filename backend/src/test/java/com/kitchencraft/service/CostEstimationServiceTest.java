@@ -559,4 +559,38 @@ class CostEstimationServiceTest {
         assertThat(response.getShutterSubtotal()).isGreaterThan(BigDecimal.ZERO);
         assertThat(response.getCountertopSubtotal()).isGreaterThan(BigDecimal.ZERO);
     }
+
+    @Test
+    @DisplayName("Should estimate runners and tambour track kits for MESH_DRAWER and ROLLING_SHUTTER cabinets")
+    void shouldEstimateMeshDrawerAndRollingShutterCabinets() {
+        DesignCabinet meshTall = DesignCabinet.builder()
+                .id(22L).design(testDesign).cabinetType(CabinetType.TALL)
+                .shutterMaterial("MESH_DRAWER").widthMm(600).depthMm(600).heightMm(2100).build();
+        DesignCabinet rollingBase = DesignCabinet.builder()
+                .id(23L).design(testDesign).cabinetType(CabinetType.BASE)
+                .shutterMaterial("ROLLING_SHUTTER").widthMm(600).depthMm(600).heightMm(860).build();
+        DesignCabinet rollingWall = DesignCabinet.builder()
+                .id(24L).design(testDesign).cabinetType(CabinetType.WALL)
+                .shutterMaterial("ROLLING_SHUTTER").widthMm(600).depthMm(350).heightMm(720).posZ(1450.0).build();
+
+        testDesign.getCabinets().addAll(List.of(meshTall, rollingBase, rollingWall));
+
+        when(userRepository.findByEmail(testUser.getEmail())).thenReturn(Optional.of(testUser));
+        when(designRepository.findById(100L)).thenReturn(Optional.of(testDesign));
+        setupDefaultMaterials();
+
+        CostEstimateResponse response = costEstimationService.calculateEstimate(100L, new EstimateRequest(), testUser.getEmail());
+
+        ItemizedCostResponse runnerLine = response.getLineItems().stream()
+                .filter(i -> i.getItemDescription().contains("Tandem Drawer Runner"))
+                .findFirst().orElseThrow();
+        ItemizedCostResponse rollingLine = response.getLineItems().stream()
+                .filter(i -> i.getItemDescription().contains("Rolling Tambour Shutter"))
+                .findFirst().orElseThrow();
+
+        // 4 baskets on Tall MESH_DRAWER + 2 ROLLING_SHUTTER kits
+        assertThat(runnerLine.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(4));
+        assertThat(rollingLine.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(2));
+        assertThat(response.getCountertopSubtotal()).isGreaterThan(BigDecimal.ZERO);
+    }
 }

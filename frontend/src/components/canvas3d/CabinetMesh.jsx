@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { TransformControls } from '@react-three/drei';
-import { GlassDoorCompartment, GlassCornerCompartment } from './GlassDoorCompartment';
+import { SpecialtyCabinetBody } from './SpecialCabinetCompartment';
 import {
   to3DCoordinates,
   from3DCoordinates,
@@ -12,7 +12,9 @@ import {
   isWallCabinetType,
   isTallCabinetType,
   isDoubleDoorCabinet,
-  isGlassDoorCabinet
+  isGlassDoorCabinet,
+  isMeshDrawerCabinet,
+  isRollingShutterCabinet
 } from '../../utils/coordinates';
 
 export const CabinetMesh = ({
@@ -50,6 +52,15 @@ export const CabinetMesh = ({
   const isTall = isTallCabinetType(cabinet.cabinetType);
   const hasDoubleDoor = isDoubleDoorCabinet(cabinet);
   const isGlassDoor = isGlassDoorCabinet(cabinet);
+  const isMeshDrawer = isMeshDrawerCabinet(cabinet);
+  const isRollingShutter = isRollingShutterCabinet(cabinet);
+  const specialtyVariant = isGlassDoor
+    ? 'GLASS'
+    : isMeshDrawer
+    ? 'MESH_DRAWER'
+    : isRollingShutter
+    ? 'ROLLING_SHUTTER'
+    : null;
   const drawerCount =
     cabinet.cabinetType === 'ONE_DRAWER_BASE'
       ? 1
@@ -228,9 +239,10 @@ export const CabinetMesh = ({
               <meshStandardMaterial color="#020617" roughness={0.9} />
             </mesh>
 
-            {/* B. Carcass & Shutter Main Body (Transparent Open-Interior Showcase vs Solid) */}
-            {isGlassDoor ? (
-              <GlassDoorCompartment
+            {/* B. Carcass & Shutter Main Body (Specialty Glass/Mesh/Rolling vs Solid) */}
+            {specialtyVariant ? (
+              <SpecialtyCabinetBody
+                variant={specialtyVariant}
                 width={widthM}
                 height={heightM - plinthHeight - countertopThickness}
                 depth={depthM}
@@ -312,7 +324,7 @@ export const CabinetMesh = ({
             )}
 
             {/* F. Solid Cabinet Drawer Dividers & Handles */}
-            {!isGlassDoor && (
+            {!specialtyVariant && (
               cabinet.cabinetType === 'ONE_DRAWER_BASE' ? (
                 <mesh position={[0, heightM * 0.25, depthM / 2 + 0.012]}>
                   <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.014, 0.018]} />
@@ -384,8 +396,9 @@ export const CabinetMesh = ({
         {/* 3. WALL CABINET RENDERING (Overhead) */}
         {isWall && (
           <group castShadow receiveShadow>
-            {isGlassDoor ? (
-              <GlassDoorCompartment
+            {specialtyVariant ? (
+              <SpecialtyCabinetBody
+                variant={specialtyVariant}
                 width={widthM}
                 height={heightM}
                 depth={depthM}
@@ -436,8 +449,9 @@ export const CabinetMesh = ({
               <meshStandardMaterial color="#020617" roughness={0.9} />
             </mesh>
 
-            {isGlassDoor ? (
-              <GlassDoorCompartment
+            {specialtyVariant ? (
+              <SpecialtyCabinetBody
+                variant={specialtyVariant}
                 width={widthM}
                 height={heightM - plinthHeight}
                 depth={depthM}
@@ -502,8 +516,10 @@ export const CabinetMesh = ({
               <meshStandardMaterial color="#020617" roughness={0.9} />
             </mesh>
 
-            {isGlassDoor ? (
-              <GlassCornerCompartment
+            {specialtyVariant ? (
+              <SpecialtyCabinetBody
+                variant={specialtyVariant}
+                isCorner={true}
                 width={widthM}
                 height={heightM - plinthHeight - countertopThickness}
                 depth={depthM}
@@ -549,8 +565,10 @@ export const CabinetMesh = ({
         {/* 6. L-SHAPED OVERHEAD WALL CORNER CABINET */}
         {isWallCorner && (
           <group castShadow receiveShadow>
-            {isGlassDoor ? (
-              <GlassCornerCompartment
+            {specialtyVariant ? (
+              <SpecialtyCabinetBody
+                variant={specialtyVariant}
+                isCorner={true}
                 width={widthM}
                 height={heightM}
                 depth={depthM}

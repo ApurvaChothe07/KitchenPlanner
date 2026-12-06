@@ -5,9 +5,11 @@ import { to3DCoordinates, getCornerWingDepthMm,
   isWallCabinetType,
   isTallCabinetType,
   isDoubleDoorCabinet,
-  isGlassDoorCabinet
+  isGlassDoorCabinet,
+  isMeshDrawerCabinet,
+  isRollingShutterCabinet
 } from '../../utils/coordinates';
-import { GlassDoorCompartment, GlassCornerCompartment } from '../canvas3d/GlassDoorCompartment';
+import { SpecialtyCabinetBody } from '../canvas3d/SpecialCabinetCompartment';
 import { getTerrazzoTexture, getMarbleTexture, getGraniteTexture } from '../../utils/realisticTextures';
 
 export const RealisticCabinet3D = ({
@@ -100,22 +102,36 @@ export const RealisticCabinet3D = ({
   const countertopThickness = 0.04; // 40mm solid surface
   const plinthHeight = 0.1; // 100mm toe-kick
 
+  const isMeshDrawer = isMeshDrawerCabinet(cabinet);
+  const isRollingShutter = isRollingShutterCabinet(cabinet);
+  const isGlassShutter = isGlassDoorCabinet(cabinet);
+
   // Check if this tall unit is configured as a refrigerator
   const isRefrigerator =
     cabinet.cabinetType === 'TALL' &&
     includeAppliances &&
+    !isGlassShutter &&
+    !isMeshDrawer &&
+    !isRollingShutter &&
     (cabinet.notes?.toLowerCase().includes('fridge') ||
       cabinet.notes?.toLowerCase().includes('refrigerator') ||
       widthM >= 0.85);
 
-  // Check if this unit uses fluted / tempered glass showcase doors
-  const isGlassShutter = isGlassDoorCabinet(cabinet);
   const isGlassDisplay =
     !isRefrigerator &&
     (isGlassShutter ||
       (enableGlassShowcase &&
         (isTall || isWall) &&
         cabinet.notes?.toLowerCase().includes('glass')));
+  const specialtyVariant = !isRefrigerator
+    ? isGlassDisplay
+      ? 'GLASS'
+      : isMeshDrawer
+      ? 'MESH_DRAWER'
+      : isRollingShutter
+      ? 'ROLLING_SHUTTER'
+      : null
+    : null;
   const drawerCount =
     cabinet.cabinetType === 'ONE_DRAWER_BASE'
       ? 1
@@ -175,9 +191,10 @@ export const RealisticCabinet3D = ({
             <meshStandardMaterial color="#020617" roughness={0.9} />
           </mesh>
 
-          {/* B. Base Carcass & Shutters (Transparent Glass Showcase vs Solid PBR Carcass) */}
-          {isGlassDisplay ? (
-            <GlassDoorCompartment
+          {/* B. Base Carcass & Shutters (Transparent Glass / Mesh / Rolling vs Solid PBR Carcass) */}
+          {specialtyVariant ? (
+            <SpecialtyCabinetBody
+              variant={specialtyVariant}
               width={widthM - 0.004}
               height={heightM - plinthHeight - countertopThickness}
               depth={depthM}
@@ -379,8 +396,9 @@ export const RealisticCabinet3D = ({
       {/* ============================================================ */}
       {isWall && (
         <group castShadow receiveShadow>
-          {isGlassDisplay ? (
-            <GlassDoorCompartment
+          {specialtyVariant ? (
+            <SpecialtyCabinetBody
+              variant={specialtyVariant}
               width={widthM - 0.004}
               height={heightM}
               depth={depthM}
@@ -515,14 +533,15 @@ export const RealisticCabinet3D = ({
                 <meshStandardMaterial color="#1e293b" roughness={0.4} />
               </mesh>
             </group>
-          ) : isGlassDisplay ? (
-            /* TRANSPARENT CROCKERY & BAR SHOWCASE (Hollow Interior + Glass Shelves + LED Strip) */
+          ) : specialtyVariant ? (
+            /* SPECIALTY TALL SHOWCASE (Transparent Glass / Pull-Out Mesh Drawers / Rolling Shutter) */
             <group>
               <mesh position={[0, -heightM / 2 + plinthHeight / 2, -0.02]}>
                 <boxGeometry args={[widthM - 0.02, plinthHeight, depthM - 0.04]} />
                 <meshStandardMaterial color="#020617" roughness={0.9} />
               </mesh>
-              <GlassDoorCompartment
+              <SpecialtyCabinetBody
+                variant={specialtyVariant}
                 width={widthM - 0.004}
                 height={heightM - plinthHeight}
                 depth={depthM}
@@ -603,8 +622,10 @@ export const RealisticCabinet3D = ({
             <meshStandardMaterial color="#020617" roughness={0.9} />
           </mesh>
 
-          {isGlassDisplay ? (
-            <GlassCornerCompartment
+          {specialtyVariant ? (
+            <SpecialtyCabinetBody
+              variant={specialtyVariant}
+              isCorner={true}
               width={widthM - 0.004}
               height={heightM - plinthHeight - countertopThickness}
               depth={depthM}
@@ -652,8 +673,10 @@ export const RealisticCabinet3D = ({
 
       {isWallCorner && (
         <group castShadow receiveShadow>
-          {isGlassDisplay ? (
-            <GlassCornerCompartment
+          {specialtyVariant ? (
+            <SpecialtyCabinetBody
+              variant={specialtyVariant}
+              isCorner={true}
               width={widthM - 0.004}
               height={heightM}
               depth={depthM}

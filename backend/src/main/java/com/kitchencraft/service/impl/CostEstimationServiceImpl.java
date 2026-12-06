@@ -93,6 +93,7 @@ public class CostEstimationServiceImpl implements CostEstimationService {
         Material sinkMat = findMaterialOrFallback("SS304 Double Bowl Sink with Drainboard", MaterialCategory.HARDWARE, new BigDecimal("5800.00"));
         Material hobMat = findMaterialOrFallback("Twin Burner Toughened Glass Gas Hob", MaterialCategory.HARDWARE, new BigDecimal("7500.00"));
         Material liftUpMat = findMaterialOrFallback("Hydraulic Bi-Fold Lift-Up System", MaterialCategory.HARDWARE, new BigDecimal("3400.00"));
+        Material rollingTrackMat = findMaterialOrFallback("Rolling Tambour Shutter Track Kit", MaterialCategory.HARDWARE, new BigDecimal("4200.00"));
 
         List<ItemizedCostResponse> lineItems = new ArrayList<>();
 
@@ -106,6 +107,7 @@ public class CostEstimationServiceImpl implements CostEstimationService {
         int totalSinks = 0;
         int totalHobs = 0;
         int totalLiftUpSets = 0;
+        int totalRollingShutterKits = 0;
 
         List<DesignCabinet> cabinets = design.getCabinets() != null ? design.getCabinets() : Collections.emptyList();
 
@@ -145,13 +147,33 @@ public class CostEstimationServiceImpl implements CostEstimationService {
                 totalCountertopSqft = totalCountertopSqft.add(topSqft);
             }
 
-            // 4. Hardware Quantities
+            // 4. Hardware Quantities (account for Mesh Drawer pull-out runners & Rolling Shutter tracks)
+            String shutterCode = cab.getShutterMaterial() != null ? cab.getShutterMaterial().toUpperCase() : "";
+            boolean isMeshDrawerShutter = "MESH_DRAWER".equals(shutterCode);
+            boolean isRollingShutter = "ROLLING_SHUTTER".equals(shutterCode);
+
             if (cab.getCabinetType() == CabinetType.SINK_BASE) {
                 totalSinks++;
+            } else if (cab.getCabinetType() == CabinetType.HOB_BASE) {
+                totalHobs++;
+            }
+
+            if (isRollingShutter) {
+                totalRollingShutterKits++;
+                totalHandles += 1;
+            } else if (isMeshDrawerShutter) {
+                int meshBaskets = (cab.getCabinetType() == CabinetType.TALL
+                        || cab.getCabinetType() == CabinetType.SINGLE_DOOR_TALL
+                        || cab.getCabinetType() == CabinetType.DOUBLE_DOOR_TALL) ? 4
+                        : cab.getCabinetType() == CabinetType.ONE_DRAWER_BASE ? 1
+                        : cab.getCabinetType() == CabinetType.TWO_DRAWER_BASE ? 2
+                        : 3;
+                totalDrawerRunnerSets += meshBaskets;
+                totalHandles += meshBaskets;
+            } else if (cab.getCabinetType() == CabinetType.SINK_BASE) {
                 totalHingesPairs += 2;
                 totalHandles += 2;
             } else if (cab.getCabinetType() == CabinetType.HOB_BASE) {
-                totalHobs++;
                 totalDrawerRunnerSets += 2; // Tandem pot/pan drawers
                 totalHandles += 2;
             } else if (cab.getCabinetType() == CabinetType.ONE_DRAWER_BASE) {
@@ -320,6 +342,20 @@ public class CostEstimationServiceImpl implements CostEstimationService {
                     .unitPrice(liftUpMat.getUnitPrice())
                     .totalCost(liftUpCost)
                     .calculationDetails("Bi-fold hydraulic lift-up stay mechanisms")
+                    .build());
+        }
+
+        if (totalRollingShutterKits > 0) {
+            BigDecimal rollingCost = BigDecimal.valueOf(totalRollingShutterKits).multiply(rollingTrackMat.getUnitPrice()).setScale(2, RoundingMode.HALF_UP);
+            hardwareSubtotal = hardwareSubtotal.add(rollingCost);
+            lineItems.add(ItemizedCostResponse.builder()
+                    .itemDescription(rollingTrackMat.getName())
+                    .category("HARDWARE")
+                    .quantity(BigDecimal.valueOf(totalRollingShutterKits))
+                    .unit("SET")
+                    .unitPrice(rollingTrackMat.getUnitPrice())
+                    .totalCost(rollingCost)
+                    .calculationDetails(totalRollingShutterKits + " tambour rolling shutter guide & counterbalance kits")
                     .build());
         }
 

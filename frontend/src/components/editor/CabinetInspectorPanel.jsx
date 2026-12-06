@@ -297,6 +297,8 @@ export const CabinetInspectorPanel = ({
                 <option value="PU_LACQUER">PU Paint Lacquer</option>
                 <option value="PVC_FOIL">PVC Foil Wrap</option>
                 <option value="GLASS">Fluted / Toughened Glass Door</option>
+                <option value="MESH_DRAWER">Mesh Drawer / Wire Basket Front</option>
+                <option value="ROLLING_SHUTTER">Rolling Tambour Shutter</option>
               </select>
             </div>
 

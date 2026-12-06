@@ -12,6 +12,8 @@ import {
   getCabinetFloorRects,
   isDoubleDoorCabinet,
   isGlassDoorCabinet,
+  isMeshDrawerCabinet,
+  isRollingShutterCabinet,
   PREDEFINED_CABINETS
 } from './coordinates.js';
 import { autoArrangeExistingCabinets, generateLayoutCabinets } from './layoutTemplates.js';
@@ -293,6 +295,25 @@ expectedGlassTypes.forEach((cabType) => {
 });
 assert.strictEqual(isGlassDoorCabinet({ cabinetType: 'TALL', shutterMaterial: 'GLASS' }), true, 'Detects GLASS shutter material');
 assert.strictEqual(isGlassDoorCabinet({ cabinetType: 'BASE', shutterMaterial: 'ACRYLIC' }), false, 'Non-glass shutter returns false');
+
+// Verify Mesh Drawer and Rolling Shutter categories cover all cabinet types including Tall units
+const meshCatalogCategory = PREDEFINED_CABINETS.find((c) => c.category === 'Mesh Drawer Cabinets');
+const rollingCatalogCategory = PREDEFINED_CABINETS.find((c) => c.category === 'Rolling Shutter Cabinets');
+assert.ok(meshCatalogCategory, 'Catalog must include Mesh Drawer Cabinets category');
+assert.ok(rollingCatalogCategory, 'Catalog must include Rolling Shutter Cabinets category');
+expectedGlassTypes.forEach((cabType) => {
+  assert.ok(
+    meshCatalogCategory.items.some((item) => item.cabinetType === cabType && item.shutterMaterial === 'MESH_DRAWER'),
+    `Mesh Drawer catalog must cover cabinetType ${cabType}`
+  );
+  assert.ok(
+    rollingCatalogCategory.items.some((item) => item.cabinetType === cabType && item.shutterMaterial === 'ROLLING_SHUTTER'),
+    `Rolling Shutter catalog must cover cabinetType ${cabType}`
+  );
+});
+assert.strictEqual(isMeshDrawerCabinet({ cabinetType: 'TALL', shutterMaterial: 'MESH_DRAWER' }), true, 'Detects MESH_DRAWER shutter material');
+assert.strictEqual(isRollingShutterCabinet({ cabinetType: 'WALL', shutterMaterial: 'ROLLING_SHUTTER' }), true, 'Detects ROLLING_SHUTTER shutter material');
+assert.strictEqual(isMeshDrawerCabinet({ cabinetType: 'BASE', shutterMaterial: 'GLASS' }), false, 'Glass shutter is not mesh drawer');
 
 // Verify L-Shaped CORNER geometry leaves inner open quadrant non-colliding while detecting arm overlap
 const lCornerCab = { id: 950, cabinetType: 'CORNER', widthMm: 900, depthMm: 900, heightMm: 860, posX: 0, posY: 0, rotation: 0 };
