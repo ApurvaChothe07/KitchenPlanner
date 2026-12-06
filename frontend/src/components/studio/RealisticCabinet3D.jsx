@@ -25,7 +25,9 @@ export const RealisticCabinet3D = ({
     cabinet.cabinetType === 'BASE' ||
     cabinet.cabinetType === 'SINK_BASE' ||
     cabinet.cabinetType === 'HOB_BASE' ||
-    cabinet.cabinetType === 'DRAWER_BASE';
+    cabinet.cabinetType === 'DRAWER_BASE' ||
+    cabinet.cabinetType === 'ONE_DRAWER_BASE' ||
+    cabinet.cabinetType === 'TWO_DRAWER_BASE';
   const isWall = cabinet.cabinetType === 'WALL';
   const isTall = cabinet.cabinetType === 'TALL';
 
@@ -184,7 +186,29 @@ export const RealisticCabinet3D = ({
             <meshStandardMaterial color="#09090b" roughness={0.7} />
           </mesh>
 
-          {/* D. Drawer Separation Lines for DRAWER_BASE */}
+          {/* D. Drawer Separation Lines for Drawer Units (1, 2, or 3 Drawers) */}
+          {cabinet.cabinetType === 'ONE_DRAWER_BASE' && (
+            <mesh position={[0, heightM * 0.2, depthM / 2 + 0.01]}>
+              <boxGeometry args={[widthM * 0.72, 0.012, 0.014]} />
+              <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.2} />
+            </mesh>
+          )}
+          {cabinet.cabinetType === 'TWO_DRAWER_BASE' && (
+            <>
+              <mesh position={[0, 0.0, depthM / 2 + 0.002]}>
+                <boxGeometry args={[widthM - 0.01, 0.006, 0.004]} />
+                <meshStandardMaterial color="#0f172a" />
+              </mesh>
+              <mesh position={[0, heightM * 0.22, depthM / 2 + 0.01]}>
+                <boxGeometry args={[widthM * 0.72, 0.01, 0.012]} />
+                <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.2} />
+              </mesh>
+              <mesh position={[0, -heightM * 0.14, depthM / 2 + 0.01]}>
+                <boxGeometry args={[widthM * 0.72, 0.01, 0.012]} />
+                <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.2} />
+              </mesh>
+            </>
+          )}
           {cabinet.cabinetType === 'DRAWER_BASE' && (
             <>
               {/* Drawer gap 1 */}

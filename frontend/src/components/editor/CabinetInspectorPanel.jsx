@@ -56,7 +56,7 @@ export const CabinetInspectorPanel = ({
             Cabinet Properties
           </span>
           <h3 className="text-sm font-semibold text-slate-100 flex items-center space-x-2">
-            <span>{cabinet.cabinetType.replace('_', ' ')}</span>
+            <span>{cabinet.cabinetType.replace(/_/g, ' ')}</span>
             <span className="text-xs text-slate-500 font-mono">#{cabinet.id}</span>
           </h3>
         </div>
@@ -259,7 +259,7 @@ export const CabinetInspectorPanel = ({
               onClick={() => onApplyColorToType(cabinet.cabinetType, currentColor)}
               className="w-full text-[11px] bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white py-1 px-2 rounded transition flex items-center justify-center space-x-1"
             >
-              <span>Apply color to all {cabinet.cabinetType.replace('_', ' ')}s</span>
+              <span>Apply color to all {cabinet.cabinetType.replace(/_/g, ' ')}s</span>
             </button>
           )}
         </div>

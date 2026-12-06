@@ -132,6 +132,8 @@ public class CostEstimationServiceImpl implements CostEstimationService {
                              cab.getCabinetType() == CabinetType.SINK_BASE ||
                              cab.getCabinetType() == CabinetType.HOB_BASE ||
                              cab.getCabinetType() == CabinetType.DRAWER_BASE ||
+                             cab.getCabinetType() == CabinetType.ONE_DRAWER_BASE ||
+                             cab.getCabinetType() == CabinetType.TWO_DRAWER_BASE ||
                              cab.getCabinetType() == CabinetType.CORNER;
 
             if (isBase) {
@@ -149,6 +151,12 @@ public class CostEstimationServiceImpl implements CostEstimationService {
             } else if (cab.getCabinetType() == CabinetType.HOB_BASE) {
                 totalHobs++;
                 totalDrawerRunnerSets += 2; // Tandem pot/pan drawers
+                totalHandles += 2;
+            } else if (cab.getCabinetType() == CabinetType.ONE_DRAWER_BASE) {
+                totalDrawerRunnerSets += 1;
+                totalHandles += 1;
+            } else if (cab.getCabinetType() == CabinetType.TWO_DRAWER_BASE) {
+                totalDrawerRunnerSets += 2;
                 totalHandles += 2;
             } else if (cab.getCabinetType() == CabinetType.DRAWER_BASE) {
                 totalDrawerRunnerSets += 3;

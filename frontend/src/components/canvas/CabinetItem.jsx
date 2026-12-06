@@ -7,6 +7,8 @@ const CABINET_COLORS = {
   SINK_BASE: { fill: '#0c4a6e', stroke: '#0284c7', text: '#e0f2fe' },
   HOB_BASE: { fill: '#7c2d12', stroke: '#ea580c', text: '#ffedd5' },
   DRAWER_BASE: { fill: '#334155', stroke: '#94a3b8', text: '#f1f5f9' },
+  ONE_DRAWER_BASE: { fill: '#334155', stroke: '#38bdf8', text: '#f1f5f9' },
+  TWO_DRAWER_BASE: { fill: '#1e293b', stroke: '#60a5fa', text: '#f1f5f9' },
   WALL: { fill: '#1e1b4b', stroke: '#818cf8', text: '#e0e7ff', dash: [4, 4] },
   TALL: { fill: '#064e3b', stroke: '#10b981', text: '#d1fae5' },
   CORNER: { fill: '#3730a3', stroke: '#6366f1', text: '#ede9fe' }
@@ -130,8 +132,8 @@ export const CabinetItem = ({
           <Text
             x={4}
             y={4}
-            text={cabinet.cabinetType.replace('_', ' ')}
-            fontSize={Math.max(9, Math.min(11, widthPx / 7))}
+            text={cabinet.cabinetType.replace(/_/g, ' ')}
+            fontSize={Math.max(8, Math.min(11, widthPx / 8))}
             fill={textColor}
             fontStyle="bold"
             listening={false}

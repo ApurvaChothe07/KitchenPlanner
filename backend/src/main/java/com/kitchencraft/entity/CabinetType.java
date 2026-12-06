@@ -7,5 +7,7 @@ public enum CabinetType {
     CORNER,
     SINK_BASE,
     HOB_BASE,
-    DRAWER_BASE
+    DRAWER_BASE,
+    ONE_DRAWER_BASE,
+    TWO_DRAWER_BASE
 }

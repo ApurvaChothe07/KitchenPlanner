@@ -733,7 +733,7 @@ export const autoArrangeExistingCabinets = (
       sinkUnits.push(cab);
     } else if (type === 'HOB_BASE') {
       hobUnits.push(cab);
-    } else if (type === 'DRAWER_BASE') {
+    } else if (type === 'DRAWER_BASE' || type === 'ONE_DRAWER_BASE' || type === 'TWO_DRAWER_BASE') {
       drawerUnits.push(cab);
     } else if (type.includes('BASE')) {
       baseUnits.push(cab);
@@ -1063,7 +1063,10 @@ export const autoArrangeExistingCabinets = (
 
       floorUnits.forEach((cab) => {
         if (
-          (cab.cabinetType === 'HOB_BASE' || cab.cabinetType === 'DRAWER_BASE') &&
+          (cab.cabinetType === 'HOB_BASE' ||
+            cab.cabinetType === 'DRAWER_BASE' ||
+            cab.cabinetType === 'ONE_DRAWER_BASE' ||
+            cab.cabinetType === 'TWO_DRAWER_BASE') &&
           islandUnits.length < 3 &&
           islandCurrentWidth + cab.widthMm <= maxIslandWidth
         ) {

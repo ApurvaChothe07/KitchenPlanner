@@ -267,6 +267,78 @@ export const PREDEFINED_CABINETS = [
         shutterMaterial: 'LAMINATE',
         finishColor: '#64748b',
         notes: '1 cutlery drawer + 2 deep tandem box drawers'
+      },
+      {
+        cabinetType: 'ONE_DRAWER_BASE',
+        name: '1-Drawer Compact Base',
+        widthMm: 450,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'LAMINATE',
+        finishColor: '#475569',
+        notes: 'Single deep pull-out spice, bottle, or waste bin drawer'
+      },
+      {
+        cabinetType: 'ONE_DRAWER_BASE',
+        name: '1-Drawer Deep Base',
+        widthMm: 600,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#64748b',
+        notes: 'Full-height single tandem drawer for tall jars and appliances'
+      },
+      {
+        cabinetType: 'ONE_DRAWER_BASE',
+        name: '1-Drawer Wide Pot Base',
+        widthMm: 900,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#334155',
+        notes: 'Extra-wide single deep pull-out drawer for oversized cookware'
+      },
+      {
+        cabinetType: 'TWO_DRAWER_BASE',
+        name: '2-Drawer Compact Base',
+        widthMm: 450,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'LAMINATE',
+        finishColor: '#64748b',
+        notes: 'Dual equal tandem box drawers for compact kitchens'
+      },
+      {
+        cabinetType: 'TWO_DRAWER_BASE',
+        name: '2-Drawer Deep Base',
+        widthMm: 600,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#475569',
+        notes: 'Two stacked deep soft-close drawers for plates and pans'
+      },
+      {
+        cabinetType: 'TWO_DRAWER_BASE',
+        name: '2-Drawer Wide Pot Base',
+        widthMm: 900,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#334155',
+        notes: 'Wide dual-stack tandem drawers for dinnerware and pots'
       }
     ]
   },

@@ -36,7 +36,9 @@ export const CabinetMesh = ({
     cabinet.cabinetType === 'BASE' ||
     cabinet.cabinetType === 'SINK_BASE' ||
     cabinet.cabinetType === 'HOB_BASE' ||
-    cabinet.cabinetType === 'DRAWER_BASE';
+    cabinet.cabinetType === 'DRAWER_BASE' ||
+    cabinet.cabinetType === 'ONE_DRAWER_BASE' ||
+    cabinet.cabinetType === 'TWO_DRAWER_BASE';
   const isWall = cabinet.cabinetType === 'WALL';
   const isTall = cabinet.cabinetType === 'TALL';
 
@@ -276,11 +278,59 @@ export const CabinetMesh = ({
               </group>
             )}
 
-            {/* F. Sleek Cabinet Handle */}
-            <mesh position={[0, heightM / 4, depthM / 2 + 0.012]}>
-              <boxGeometry args={[Math.min(0.18, widthM * 0.3), 0.012, 0.018]} />
-              <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
-            </mesh>
+            {/* F. Drawer Dividers & Cabinet Handles */}
+            {cabinet.cabinetType === 'ONE_DRAWER_BASE' ? (
+              <mesh position={[0, heightM * 0.25, depthM / 2 + 0.012]}>
+                <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.014, 0.018]} />
+                <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+              </mesh>
+            ) : cabinet.cabinetType === 'TWO_DRAWER_BASE' ? (
+              <group>
+                {/* Horizontal divider seam between 2 equal drawers */}
+                <mesh position={[0, 0, depthM / 2 + 0.002]}>
+                  <boxGeometry args={[widthM - 0.01, 0.006, 0.004]} />
+                  <meshStandardMaterial color="#0f172a" />
+                </mesh>
+                {/* Top Drawer Handle */}
+                <mesh position={[0, heightM * 0.25, depthM / 2 + 0.012]}>
+                  <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.012, 0.018]} />
+                  <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+                </mesh>
+                {/* Bottom Drawer Handle */}
+                <mesh position={[0, -heightM * 0.08, depthM / 2 + 0.012]}>
+                  <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.012, 0.018]} />
+                  <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+                </mesh>
+              </group>
+            ) : cabinet.cabinetType === 'DRAWER_BASE' ? (
+              <group>
+                <mesh position={[0, heightM * 0.14, depthM / 2 + 0.002]}>
+                  <boxGeometry args={[widthM - 0.01, 0.006, 0.004]} />
+                  <meshStandardMaterial color="#0f172a" />
+                </mesh>
+                <mesh position={[0, -heightM * 0.12, depthM / 2 + 0.002]}>
+                  <boxGeometry args={[widthM - 0.01, 0.006, 0.004]} />
+                  <meshStandardMaterial color="#0f172a" />
+                </mesh>
+                <mesh position={[0, heightM * 0.28, depthM / 2 + 0.012]}>
+                  <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.01, 0.018]} />
+                  <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+                </mesh>
+                <mesh position={[0, 0.02, depthM / 2 + 0.012]}>
+                  <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.01, 0.018]} />
+                  <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+                </mesh>
+                <mesh position={[0, -heightM * 0.24, depthM / 2 + 0.012]}>
+                  <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.01, 0.018]} />
+                  <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+                </mesh>
+              </group>
+            ) : (
+              <mesh position={[0, heightM / 4, depthM / 2 + 0.012]}>
+                <boxGeometry args={[Math.min(0.18, widthM * 0.3), 0.012, 0.018]} />
+                <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+              </mesh>
+            )}
           </group>
         )}
 

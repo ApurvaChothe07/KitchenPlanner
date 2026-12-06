@@ -231,8 +231,15 @@ const extraCabinetsToTest = [
   { id: 903, cabinetType: 'WALL', widthMm: 600, depthMm: 350, heightMm: 720, posZ: 1450, posX: 100, posY: 100 },
   { id: 904, cabinetType: 'TALL', widthMm: 600, depthMm: 600, heightMm: 2100, posX: 100, posY: 100 },
   { id: 905, cabinetType: 'DRAWER_BASE', widthMm: 600, depthMm: 600, heightMm: 860, posX: 100, posY: 100 },
-  { id: 906, cabinetType: 'HOB_BASE', widthMm: 900, depthMm: 600, heightMm: 860, posX: 100, posY: 100 }
+  { id: 906, cabinetType: 'HOB_BASE', widthMm: 900, depthMm: 600, heightMm: 860, posX: 100, posY: 100 },
+  { id: 907, cabinetType: 'ONE_DRAWER_BASE', widthMm: 600, depthMm: 600, heightMm: 860, posX: 100, posY: 100 },
+  { id: 908, cabinetType: 'TWO_DRAWER_BASE', widthMm: 900, depthMm: 600, heightMm: 860, posX: 100, posY: 100 }
 ];
+
+// Verify catalog contains 1-Drawer and 2-Drawer cabinet options
+const baseCatalogItems = PREDEFINED_CABINETS.find((c) => c.category === 'Base Cabinets').items;
+assert.ok(baseCatalogItems.some((item) => item.cabinetType === 'ONE_DRAWER_BASE'), 'Catalog must include 1-Drawer options');
+assert.ok(baseCatalogItems.some((item) => item.cabinetType === 'TWO_DRAWER_BASE'), 'Catalog must include 2-Drawer options');
 
 ['STRAIGHT', 'L_SHAPED', 'U_SHAPED', 'PARALLEL', 'ISLAND'].forEach((layout) => {
   const starters = generateLayoutCabinets(layout, 4500, 3600, 2800);

@@ -4,6 +4,7 @@ import com.kitchencraft.dto.request.EstimateComparisonRequest;
 import com.kitchencraft.dto.request.EstimateRequest;
 import com.kitchencraft.dto.response.CostEstimateResponse;
 import com.kitchencraft.dto.response.EstimateComparisonResponse;
+import com.kitchencraft.dto.response.ItemizedCostResponse;
 import com.kitchencraft.entity.*;
 import com.kitchencraft.repository.DesignRepository;
 import com.kitchencraft.repository.MaterialRepository;
@@ -433,5 +434,37 @@ class CostEstimationServiceTest {
         // At 50% discount with zero wastage/labor/tax, grand total should be exactly half of materialTotal
         BigDecimal halfMaterial = response.getMaterialTotal().divide(new BigDecimal("2.00"), 2, java.math.RoundingMode.HALF_UP);
         assertThat(response.getGrandTotal()).isEqualByComparingTo(halfMaterial);
+    }
+
+    @Test
+    @DisplayName("Should calculate exact drawer runner sets and handles for 1-drawer and 2-drawer bases")
+    void shouldCalculateHardwareForOneAndTwoDrawerCabinets() {
+        DesignCabinet oneDrawer = DesignCabinet.builder()
+                .id(10L).design(testDesign).cabinetType(CabinetType.ONE_DRAWER_BASE)
+                .widthMm(600).depthMm(600).heightMm(860).build();
+
+        DesignCabinet twoDrawer = DesignCabinet.builder()
+                .id(11L).design(testDesign).cabinetType(CabinetType.TWO_DRAWER_BASE)
+                .widthMm(900).depthMm(600).heightMm(860).build();
+
+        testDesign.getCabinets().addAll(List.of(oneDrawer, twoDrawer));
+
+        when(userRepository.findByEmail(testUser.getEmail())).thenReturn(Optional.of(testUser));
+        when(designRepository.findById(100L)).thenReturn(Optional.of(testDesign));
+        setupDefaultMaterials();
+
+        CostEstimateResponse response = costEstimationService.calculateEstimate(100L, new EstimateRequest(), testUser.getEmail());
+
+        ItemizedCostResponse runnerLine = response.getLineItems().stream()
+                .filter(i -> i.getItemDescription().contains("Tandem Drawer Runner"))
+                .findFirst().orElseThrow();
+        ItemizedCostResponse handleLine = response.getLineItems().stream()
+                .filter(i -> i.getItemDescription().contains("Handle"))
+                .findFirst().orElseThrow();
+
+        // 1 drawer + 2 drawers = 3 runner sets & 3 handles; both count toward countertop surface
+        assertThat(runnerLine.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(3));
+        assertThat(handleLine.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(3));
+        assertThat(response.getCountertopSubtotal()).isGreaterThan(BigDecimal.ZERO);
     }
 }
