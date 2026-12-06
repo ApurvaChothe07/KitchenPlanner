@@ -296,6 +296,7 @@ export const CabinetInspectorPanel = ({
                 <option value="ACRYLIC">Acrylic High Gloss</option>
                 <option value="PU_LACQUER">PU Paint Lacquer</option>
                 <option value="PVC_FOIL">PVC Foil Wrap</option>
+                <option value="GLASS">Fluted / Toughened Glass Door</option>
               </select>
             </div>
 

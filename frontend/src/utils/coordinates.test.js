@@ -11,6 +11,7 @@ import {
   from3DRotation,
   getCabinetFloorRects,
   isDoubleDoorCabinet,
+  isGlassDoorCabinet,
   PREDEFINED_CABINETS
 } from './coordinates.js';
 import { autoArrangeExistingCabinets, generateLayoutCabinets } from './layoutTemplates.js';
@@ -262,6 +263,36 @@ assert.ok(tallCatalogItems.some((item) => item.cabinetType === 'SINGLE_DOOR_TALL
 assert.ok(tallCatalogItems.some((item) => item.cabinetType === 'DOUBLE_DOOR_TALL'), 'Catalog must include Double Door Tall options');
 assert.strictEqual(isDoubleDoorCabinet({ cabinetType: 'SINGLE_DOOR_BASE', widthMm: 600 }), false, 'Wide SINGLE_DOOR_BASE remains single door');
 assert.strictEqual(isDoubleDoorCabinet({ cabinetType: 'DOUBLE_DOOR_BASE', widthMm: 600 }), true, 'DOUBLE_DOOR_BASE renders twin doors');
+
+// Verify Glass Door Cabinets category covers every cabinet type including Tall units
+const glassCatalogCategory = PREDEFINED_CABINETS.find((c) => c.category === 'Glass Door Cabinets');
+assert.ok(glassCatalogCategory, 'Catalog must include dedicated Glass Door Cabinets category');
+const expectedGlassTypes = [
+  'BASE',
+  'SINGLE_DOOR_BASE',
+  'DOUBLE_DOOR_BASE',
+  'ONE_DRAWER_BASE',
+  'TWO_DRAWER_BASE',
+  'DRAWER_BASE',
+  'SINK_BASE',
+  'HOB_BASE',
+  'CORNER',
+  'WALL',
+  'SINGLE_DOOR_WALL',
+  'DOUBLE_DOOR_WALL',
+  'WALL_CORNER',
+  'TALL',
+  'SINGLE_DOOR_TALL',
+  'DOUBLE_DOOR_TALL'
+];
+expectedGlassTypes.forEach((cabType) => {
+  assert.ok(
+    glassCatalogCategory.items.some((item) => item.cabinetType === cabType && item.shutterMaterial === 'GLASS'),
+    `Glass Door catalog must cover cabinetType ${cabType}`
+  );
+});
+assert.strictEqual(isGlassDoorCabinet({ cabinetType: 'TALL', shutterMaterial: 'GLASS' }), true, 'Detects GLASS shutter material');
+assert.strictEqual(isGlassDoorCabinet({ cabinetType: 'BASE', shutterMaterial: 'ACRYLIC' }), false, 'Non-glass shutter returns false');
 
 // Verify L-Shaped CORNER geometry leaves inner open quadrant non-colliding while detecting arm overlap
 const lCornerCab = { id: 950, cabinetType: 'CORNER', widthMm: 900, depthMm: 900, heightMm: 860, posX: 0, posY: 0, rotation: 0 };

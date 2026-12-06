@@ -6,7 +6,8 @@ import {
   isBaseCabinetType,
   isWallCabinetType,
   isTallCabinetType,
-  isDoubleDoorCabinet
+  isDoubleDoorCabinet,
+  isGlassDoorCabinet
 } from '../../utils/coordinates';
 import { getTerrazzoTexture, getMarbleTexture, getGraniteTexture } from '../../utils/realisticTextures';
 
@@ -108,13 +109,14 @@ export const RealisticCabinet3D = ({
       cabinet.notes?.toLowerCase().includes('refrigerator') ||
       widthM >= 0.85);
 
-  // Check if this unit is a glass crockery showcase
-  // Only applies when explicitly noted or designated as glass, preserving 3D colors on standard cabinets
+  // Check if this unit uses fluted / tempered glass showcase doors
+  const isGlassShutter = isGlassDoorCabinet(cabinet);
   const isGlassDisplay =
-    enableGlassShowcase &&
-    (isTall || isWall) &&
     !isRefrigerator &&
-    (cabinet.notes?.toLowerCase().includes('glass') || cabinet.shutterMaterial === 'GLASS');
+    (isGlassShutter ||
+      (enableGlassShowcase &&
+        (isTall || isWall) &&
+        cabinet.notes?.toLowerCase().includes('glass')));
 
   return (
     <group
@@ -268,6 +270,27 @@ export const RealisticCabinet3D = ({
               )
             )}
 
+          {/* Glass Door Aluminum Frame + Fluted Glass Pane on Base Cabinets */}
+          {isGlassDisplay && (
+            <group position={[0, plinthHeight / 2 - countertopThickness / 2, depthM / 2 + 0.003]}>
+              <mesh>
+                <boxGeometry args={[widthM - 0.02, heightM - plinthHeight - countertopThickness - 0.04, 0.01]} />
+                <meshStandardMaterial color="#09090b" metalness={0.85} roughness={0.2} />
+              </mesh>
+              <mesh position={[0, 0, 0.003]}>
+                <boxGeometry args={[widthM - 0.06, heightM - plinthHeight - countertopThickness - 0.08, 0.006]} />
+                <meshPhysicalMaterial
+                  color="#bae6fd"
+                  transmission={0.78}
+                  opacity={0.72}
+                  transparent
+                  roughness={0.25}
+                  metalness={0.1}
+                />
+              </mesh>
+            </group>
+          )}
+
           {/* E. Countertop Slab with Beveled Nose & Terrazzo/Stone Texture */}
           <mesh
             position={[0, heightM / 2 - countertopThickness / 2, 0.015]}
@@ -390,6 +413,12 @@ export const RealisticCabinet3D = ({
                   metalness={0.1}
                 />
               </mesh>
+              {hasDoubleDoor && (
+                <mesh position={[0, 0, 0.008]}>
+                  <boxGeometry args={[0.012, heightM - 0.04, 0.006]} />
+                  <meshStandardMaterial color="#09090b" metalness={0.85} roughness={0.2} />
+                </mesh>
+              )}
             </group>
           ) : (
             <>
@@ -551,6 +580,27 @@ export const RealisticCabinet3D = ({
                   roughness={0.25}
                 />
               </mesh>
+              {hasDoubleDoor ? (
+                <>
+                  <mesh position={[0, heightM / 2 - (heightM - plinthHeight - 0.7) / 2, depthM / 2 + 0.009]}>
+                    <boxGeometry args={[0.012, heightM - plinthHeight - 0.72, 0.008]} />
+                    <meshStandardMaterial color="#09090b" metalness={0.85} roughness={0.2} />
+                  </mesh>
+                  <mesh position={[-Math.min(0.06, widthM * 0.12), 0.1, depthM / 2 + 0.014]}>
+                    <boxGeometry args={[0.012, 0.45, 0.015]} />
+                    <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
+                  </mesh>
+                  <mesh position={[Math.min(0.06, widthM * 0.12), 0.1, depthM / 2 + 0.014]}>
+                    <boxGeometry args={[0.012, 0.45, 0.015]} />
+                    <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
+                  </mesh>
+                </>
+              ) : (
+                <mesh position={[widthM / 3.5, 0.1, depthM / 2 + 0.014]}>
+                  <boxGeometry args={[0.012, 0.45, 0.015]} />
+                  <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
+                </mesh>
+              )}
 
               {/* Internal Glass Shelves with Warm LED Backlights */}
               {[-0.2, 0.2, 0.6].map((shelfY, idx) => (
@@ -659,6 +709,19 @@ export const RealisticCabinet3D = ({
             <meshStandardMaterial color="#09090b" roughness={0.7} />
           </mesh>
 
+          {isGlassDisplay && (
+            <group>
+              <mesh position={[widthM / 2 - armExtWidthM / 2, plinthHeight / 2 - countertopThickness / 2, -depthM / 2 + wingM + 0.004]}>
+                <boxGeometry args={[Math.max(0.08, armExtWidthM - 0.04), heightM - plinthHeight - countertopThickness - 0.08, 0.008]} />
+                <meshPhysicalMaterial color="#bae6fd" transmission={0.78} opacity={0.72} transparent roughness={0.25} />
+              </mesh>
+              <mesh position={[-widthM / 2 + wingM + 0.004, plinthHeight / 2 - countertopThickness / 2, depthM / 2 - armExtDepthM / 2]}>
+                <boxGeometry args={[0.008, heightM - plinthHeight - countertopThickness - 0.08, Math.max(0.08, armExtDepthM - 0.04)]} />
+                <meshPhysicalMaterial color="#bae6fd" transmission={0.78} opacity={0.72} transparent roughness={0.25} />
+              </mesh>
+            </group>
+          )}
+
           {/* Textured L-Countertop Slab */}
           <mesh position={[0, heightM / 2 - countertopThickness / 2, -depthM / 2 + wingM / 2 + 0.015]} castShadow receiveShadow>
             <boxGeometry args={[widthM + 0.004, countertopThickness, wingM + 0.03]} />
@@ -681,6 +744,18 @@ export const RealisticCabinet3D = ({
             <boxGeometry args={[wingM, heightM, armExtDepthM - 0.004]} />
             <meshPhysicalMaterial color={shutterColor} roughness={physicalProps.roughness} metalness={physicalProps.metalness} clearcoat={physicalProps.clearcoat} clearcoatRoughness={physicalProps.clearcoatRoughness} />
           </mesh>
+          {isGlassDisplay && (
+            <group>
+              <mesh position={[widthM / 2 - armExtWidthM / 2, 0, -depthM / 2 + wingM + 0.004]}>
+                <boxGeometry args={[Math.max(0.08, armExtWidthM - 0.04), heightM - 0.08, 0.008]} />
+                <meshPhysicalMaterial color="#e0f2fe" transmission={0.8} opacity={0.72} transparent roughness={0.25} />
+              </mesh>
+              <mesh position={[-widthM / 2 + wingM + 0.004, 0, depthM / 2 - armExtDepthM / 2]}>
+                <boxGeometry args={[0.008, heightM - 0.08, Math.max(0.08, armExtDepthM - 0.04)]} />
+                <meshPhysicalMaterial color="#e0f2fe" transmission={0.8} opacity={0.72} transparent roughness={0.25} />
+              </mesh>
+            </group>
+          )}
           {/* Under-cabinet warm LED strip along L arms */}
           <mesh position={[0, -heightM / 2 - 0.005, -depthM / 2 + wingM * 0.5]}>
             <boxGeometry args={[widthM * 0.9, 0.006, 0.02]} />

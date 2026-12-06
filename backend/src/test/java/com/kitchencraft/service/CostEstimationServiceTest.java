@@ -530,4 +530,33 @@ class CostEstimationServiceTest {
         assertThat(handleLine.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(6));
         assertThat(response.getCountertopSubtotal()).isGreaterThan(BigDecimal.ZERO);
     }
+
+    @Test
+    @DisplayName("Should estimate base, corner, wall, and tall cabinets configured with GLASS shutterMaterial")
+    void shouldEstimateGlassDoorCabinetsAcrossAllTypes() {
+        DesignCabinet glassBase = DesignCabinet.builder()
+                .id(18L).design(testDesign).cabinetType(CabinetType.SINGLE_DOOR_BASE)
+                .shutterMaterial("GLASS").widthMm(450).depthMm(600).heightMm(860).build();
+        DesignCabinet glassCorner = DesignCabinet.builder()
+                .id(19L).design(testDesign).cabinetType(CabinetType.CORNER)
+                .shutterMaterial("GLASS").widthMm(900).depthMm(900).heightMm(860).build();
+        DesignCabinet glassWall = DesignCabinet.builder()
+                .id(20L).design(testDesign).cabinetType(CabinetType.DOUBLE_DOOR_WALL)
+                .shutterMaterial("GLASS").widthMm(600).depthMm(350).heightMm(720).posZ(1450.0).build();
+        DesignCabinet glassTall = DesignCabinet.builder()
+                .id(21L).design(testDesign).cabinetType(CabinetType.DOUBLE_DOOR_TALL)
+                .shutterMaterial("GLASS").widthMm(900).depthMm(600).heightMm(2100).build();
+
+        testDesign.getCabinets().addAll(List.of(glassBase, glassCorner, glassWall, glassTall));
+
+        when(userRepository.findByEmail(testUser.getEmail())).thenReturn(Optional.of(testUser));
+        when(designRepository.findById(100L)).thenReturn(Optional.of(testDesign));
+        setupDefaultMaterials();
+
+        CostEstimateResponse response = costEstimationService.calculateEstimate(100L, new EstimateRequest(), testUser.getEmail());
+
+        assertThat(response.getTotalCabinetCount()).isEqualTo(4);
+        assertThat(response.getShutterSubtotal()).isGreaterThan(BigDecimal.ZERO);
+        assertThat(response.getCountertopSubtotal()).isGreaterThan(BigDecimal.ZERO);
+    }
 }

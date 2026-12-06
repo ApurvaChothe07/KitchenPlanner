@@ -9,6 +9,7 @@ import {
   isCornerCabinetType,
   isWallElevatedType,
   isDoubleDoorCabinet,
+  isGlassDoorCabinet,
   getCornerWingDepthMm
 } from '../../utils/coordinates';
 
@@ -94,11 +95,15 @@ export const CabinetItem = ({
   };
 
   const isLCorner = isCornerCabinetType(cabinet.cabinetType);
+  const isGlass = isGlassDoorCabinet(cabinet);
   const wingDepthPx = isLCorner ? mmToPx(getCornerWingDepthMm(cabinet), scale) : depthPx;
+  const frontAccentColor = isSelected ? '#22c55e' : isGlass ? '#38bdf8' : isLight ? '#0f172a' : '#94a3b8';
   const strokeColor = isColliding
     ? '#ef4444' // Red if overlapping
     : isSelected
     ? '#22c55e' // Bright Green if selected
+    : isGlass
+    ? '#38bdf8'
     : isLight
     ? '#475569'
     : colorConfig.stroke;
@@ -146,8 +151,8 @@ export const CabinetItem = ({
           {/* Inner L-shaped door front accents */}
           <Line
             points={[widthPx - 2, wingDepthPx - 3, wingDepthPx - 3, wingDepthPx - 3, wingDepthPx - 3, depthPx - 2]}
-            stroke={isSelected ? '#22c55e' : isLight ? '#0f172a' : '#94a3b8'}
-            strokeWidth={2.5}
+            stroke={frontAccentColor}
+            strokeWidth={isGlass ? 3.5 : 2.5}
             listening={false}
           />
         </>
@@ -165,7 +170,7 @@ export const CabinetItem = ({
             shadowOpacity={isSelected ? 0.7 : 0.3}
             cornerRadius={2}
           />
-          {/* Internal Hatch / Door Line indicating front edge (Single vs Double Door) */}
+          {/* Internal Hatch / Door Line indicating front edge (Single vs Double Door & Glass) */}
           {isDoubleDoorCabinet(cabinet) ? (
             <>
               <Rect
@@ -173,14 +178,14 @@ export const CabinetItem = ({
                 y={depthPx - 4}
                 width={Math.max(2, widthPx / 2 - 3)}
                 height={3}
-                fill={isSelected ? '#22c55e' : isLight ? '#0f172a' : '#94a3b8'}
+                fill={frontAccentColor}
               />
               <Rect
                 x={widthPx / 2 + 2}
                 y={depthPx - 4}
                 width={Math.max(2, widthPx / 2 - 3)}
                 height={3}
-                fill={isSelected ? '#22c55e' : isLight ? '#0f172a' : '#94a3b8'}
+                fill={frontAccentColor}
               />
             </>
           ) : (
@@ -189,7 +194,7 @@ export const CabinetItem = ({
               y={depthPx - 4}
               width={widthPx - 2}
               height={3}
-              fill={isSelected ? '#22c55e' : isLight ? '#0f172a' : '#94a3b8'}
+              fill={frontAccentColor}
             />
           )}
         </>
@@ -210,9 +215,9 @@ export const CabinetItem = ({
           <Text
             x={4}
             y={isLCorner ? Math.max(16, wingDepthPx - 16) : depthPx - 16}
-            text={`${cabinet.widthMm}×${cabinet.depthMm}`}
+            text={isGlass ? `${cabinet.widthMm}×${cabinet.depthMm} · GLASS` : `${cabinet.widthMm}×${cabinet.depthMm}`}
             fontSize={Math.max(8, Math.min(10, widthPx / 8))}
-            fill={subtextColor}
+            fill={isGlass ? '#38bdf8' : subtextColor}
             listening={false}
           />
         </>

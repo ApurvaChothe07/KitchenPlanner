@@ -78,6 +78,13 @@ export const isDoubleDoorCabinet = (cabinet) => {
   return false;
 };
 
+export const isGlassDoorCabinet = (cabinet) => {
+  if (!cabinet) return false;
+  if ((cabinet.shutterMaterial || '').toUpperCase() === 'GLASS') return true;
+  const notes = (cabinet.notes || '').toLowerCase();
+  return notes.includes('glass door') || notes.includes('fluted glass');
+};
+
 export const getCornerWingDepthMm = (cabinet) => {
   const minDim = Math.min(cabinet.widthMm || 900, cabinet.depthMm || 900);
   if (cabinet.cabinetType === 'WALL_CORNER') {
@@ -647,6 +654,215 @@ export const PREDEFINED_CABINETS = [
         shutterMaterial: 'ACRYLIC',
         finishColor: '#1e293b',
         notes: 'Mid-height appliance niche for built-in microwave and oven'
+      },
+      {
+        cabinetType: 'TALL',
+        name: 'Glass Crockery Tall Showcase',
+        widthMm: 600,
+        depthMm: 600,
+        heightMm: 2100,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'GLASS',
+        finishColor: '#334155',
+        notes: 'Tall glass door crockery tower with aluminum frame and LED shelves'
+      }
+    ]
+  },
+  {
+    category: 'Glass Door Cabinets',
+    items: [
+      {
+        cabinetType: 'SINGLE_DOOR_BASE',
+        name: 'Glass Single Door Base',
+        widthMm: 450,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'GLASS',
+        finishColor: '#1e293b',
+        notes: 'Base unit with aluminum-framed fluted glass door shutter'
+      },
+      {
+        cabinetType: 'DOUBLE_DOOR_BASE',
+        name: 'Glass Double Door Base',
+        widthMm: 600,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'GLASS',
+        finishColor: '#1e293b',
+        notes: 'Twin-shutter base unit with tempered glass door panels'
+      },
+      {
+        cabinetType: 'BASE',
+        name: 'Glass Modular Base',
+        widthMm: 600,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'GLASS',
+        finishColor: '#334155',
+        notes: 'Standard modular base cabinet fitted with glass door'
+      },
+      {
+        cabinetType: 'ONE_DRAWER_BASE',
+        name: 'Glass 1-Drawer Base',
+        widthMm: 600,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'GLASS',
+        finishColor: '#334155',
+        notes: 'Single deep pull-out unit with glass door front'
+      },
+      {
+        cabinetType: 'TWO_DRAWER_BASE',
+        name: 'Glass 2-Drawer Base',
+        widthMm: 600,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'GLASS',
+        finishColor: '#1e293b',
+        notes: 'Dual tandem drawer unit with tinted glass door fronts'
+      },
+      {
+        cabinetType: 'DRAWER_BASE',
+        name: 'Glass 3-Drawer Base',
+        widthMm: 600,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'GLASS',
+        finishColor: '#334155',
+        notes: 'Triple drawer base cabinet with aluminum glass front panels'
+      },
+      {
+        cabinetType: 'SINK_BASE',
+        name: 'Glass Sink Base Unit',
+        widthMm: 900,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'GLASS',
+        finishColor: '#0c4a6e',
+        notes: 'Waterproof sink base cabinet with frosted glass doors'
+      },
+      {
+        cabinetType: 'HOB_BASE',
+        name: 'Glass Hob & Cooktop Base',
+        widthMm: 900,
+        depthMm: 600,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'GLASS',
+        finishColor: '#1e293b',
+        notes: 'Cooktop base unit with toughened black glass door panels'
+      },
+      {
+        cabinetType: 'CORNER',
+        name: 'Glass L-Corner Base',
+        widthMm: 900,
+        depthMm: 900,
+        heightMm: 860,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'GLASS',
+        finishColor: '#334155',
+        notes: '90° L-shaped corner base cabinet with fluted glass doors'
+      },
+      {
+        cabinetType: 'SINGLE_DOOR_WALL',
+        name: 'Glass Single Door Wall',
+        widthMm: 450,
+        depthMm: 350,
+        heightMm: 720,
+        posZ: 1450,
+        carcassMaterial: 'MDF',
+        shutterMaterial: 'GLASS',
+        finishColor: '#312e81',
+        notes: 'Single-shutter overhead display cabinet with fluted glass door'
+      },
+      {
+        cabinetType: 'DOUBLE_DOOR_WALL',
+        name: 'Glass Double Door Wall',
+        widthMm: 600,
+        depthMm: 350,
+        heightMm: 720,
+        posZ: 1450,
+        carcassMaterial: 'MDF',
+        shutterMaterial: 'GLASS',
+        finishColor: '#312e81',
+        notes: 'Twin-shutter overhead display cabinet with frosted glass doors'
+      },
+      {
+        cabinetType: 'WALL',
+        name: 'Glass Wide Bi-Fold Wall',
+        widthMm: 900,
+        depthMm: 350,
+        heightMm: 720,
+        posZ: 1450,
+        carcassMaterial: 'MDF',
+        shutterMaterial: 'GLASS',
+        finishColor: '#1e293b',
+        notes: 'Wide lift-up overhead showcase with black-framed glass door'
+      },
+      {
+        cabinetType: 'WALL_CORNER',
+        name: 'Glass L-Corner Wall',
+        widthMm: 600,
+        depthMm: 600,
+        heightMm: 720,
+        posZ: 1450,
+        carcassMaterial: 'MDF',
+        shutterMaterial: 'GLASS',
+        finishColor: '#312e81',
+        notes: '90° L-shaped overhead corner showcase with glass doors'
+      },
+      {
+        cabinetType: 'SINGLE_DOOR_TALL',
+        name: 'Glass Single Door Tall',
+        widthMm: 450,
+        depthMm: 600,
+        heightMm: 2100,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'GLASS',
+        finishColor: '#1e293b',
+        notes: 'Slim full-height tall cabinet with full-length glass door'
+      },
+      {
+        cabinetType: 'TALL',
+        name: 'Glass Pantry Tall Showcase',
+        widthMm: 600,
+        depthMm: 600,
+        heightMm: 2100,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'GLASS',
+        finishColor: '#334155',
+        notes: 'Full-height crockery & bar showcase with fluted glass door'
+      },
+      {
+        cabinetType: 'DOUBLE_DOOR_TALL',
+        name: 'Glass Double Door Tall',
+        widthMm: 900,
+        depthMm: 600,
+        heightMm: 2100,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'GLASS',
+        finishColor: '#0f172a',
+        notes: 'Grand twin-shutter tall crockery showcase with glass doors'
       }
     ]
   }

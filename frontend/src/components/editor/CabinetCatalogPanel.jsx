@@ -28,7 +28,7 @@ export const CabinetCatalogPanel = ({ onAddCabinet }) => {
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              {idx === 0 ? 'Base' : idx === 1 ? 'Wall' : 'Tall'}
+              {idx === 0 ? 'Base' : idx === 1 ? 'Wall' : idx === 2 ? 'Tall' : 'Glass'}
             </button>
           ))}
         </div>
@@ -46,13 +46,20 @@ export const CabinetCatalogPanel = ({ onAddCabinet }) => {
             className="group bg-slate-800/80 hover:bg-slate-800 border border-slate-700/60 hover:border-brand-500/50 rounded-lg p-3 transition flex flex-col justify-between"
           >
             <div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-1">
                 <span className="text-xs font-semibold text-slate-200 group-hover:text-brand-400">
                   {item.name}
                 </span>
-                <span className="text-[10px] bg-slate-900 px-1.5 py-0.5 rounded text-slate-400 border border-slate-700">
-                  {item.cabinetType}
-                </span>
+                <div className="flex items-center space-x-1 flex-shrink-0">
+                  {item.shutterMaterial === 'GLASS' && (
+                    <span className="text-[9px] bg-sky-950/80 text-sky-300 px-1.5 py-0.5 rounded border border-sky-600/50 font-medium">
+                      GLASS
+                    </span>
+                  )}
+                  <span className="text-[10px] bg-slate-900 px-1.5 py-0.5 rounded text-slate-400 border border-slate-700">
+                    {item.cabinetType}
+                  </span>
+                </div>
               </div>
               <p className="text-[11px] text-slate-400 mt-1 leading-snug">
                 {item.notes}
