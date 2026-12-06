@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { TransformControls } from '@react-three/drei';
+import { GlassDoorCompartment, GlassCornerCompartment } from './GlassDoorCompartment';
 import {
   to3DCoordinates,
   from3DCoordinates,
@@ -49,6 +50,14 @@ export const CabinetMesh = ({
   const isTall = isTallCabinetType(cabinet.cabinetType);
   const hasDoubleDoor = isDoubleDoorCabinet(cabinet);
   const isGlassDoor = isGlassDoorCabinet(cabinet);
+  const drawerCount =
+    cabinet.cabinetType === 'ONE_DRAWER_BASE'
+      ? 1
+      : cabinet.cabinetType === 'TWO_DRAWER_BASE'
+      ? 2
+      : cabinet.cabinetType === 'DRAWER_BASE'
+      ? 3
+      : 0;
   const wingM = (isBaseCorner || isWallCorner) ? getCornerWingDepthMm(cabinet) / 1000 : depthM;
   const armExtDepthM = Math.max(0.05, depthM - wingM);
   const armExtWidthM = Math.max(0.05, widthM - wingM);
@@ -219,21 +228,34 @@ export const CabinetMesh = ({
               <meshStandardMaterial color="#020617" roughness={0.9} />
             </mesh>
 
-            {/* B. Carcass & Shutter Main Body */}
-            <mesh
-              position={[0, plinthHeight / 2 - countertopThickness / 2, 0]}
-              castShadow
-              receiveShadow
-            >
-              <boxGeometry
-                args={[widthM, heightM - plinthHeight - countertopThickness, depthM]}
+            {/* B. Carcass & Shutter Main Body (Transparent Open-Interior Showcase vs Solid) */}
+            {isGlassDoor ? (
+              <GlassDoorCompartment
+                width={widthM}
+                height={heightM - plinthHeight - countertopThickness}
+                depth={depthM}
+                position={[0, plinthHeight / 2 - countertopThickness / 2, 0]}
+                carcassColor={shutterColor}
+                hasDoubleDoor={hasDoubleDoor}
+                shelfCount={drawerCount > 0 ? 0 : 1}
+                drawerCount={drawerCount}
               />
-              <meshStandardMaterial
-                color={shutterColor}
-                roughness={cabinet.shutterMaterial === 'ACRYLIC' ? 0.2 : 0.6}
-                metalness={0.1}
-              />
-            </mesh>
+            ) : (
+              <mesh
+                position={[0, plinthHeight / 2 - countertopThickness / 2, 0]}
+                castShadow
+                receiveShadow
+              >
+                <boxGeometry
+                  args={[widthM, heightM - plinthHeight - countertopThickness, depthM]}
+                />
+                <meshStandardMaterial
+                  color={shutterColor}
+                  roughness={cabinet.shutterMaterial === 'ACRYLIC' ? 0.2 : 0.6}
+                  metalness={0.1}
+                />
+              </mesh>
+            )}
 
             {/* C. Countertop Slab (with 20mm front overhang) */}
             <mesh
@@ -289,89 +311,72 @@ export const CabinetMesh = ({
               </group>
             )}
 
-            {/* F. Drawer Dividers & Cabinet Handles */}
-            {cabinet.cabinetType === 'ONE_DRAWER_BASE' ? (
-              <mesh position={[0, heightM * 0.25, depthM / 2 + 0.012]}>
-                <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.014, 0.018]} />
-                <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
-              </mesh>
-            ) : cabinet.cabinetType === 'TWO_DRAWER_BASE' ? (
-              <group>
-                {/* Horizontal divider seam between 2 equal drawers */}
-                <mesh position={[0, 0, depthM / 2 + 0.002]}>
-                  <boxGeometry args={[widthM - 0.01, 0.006, 0.004]} />
-                  <meshStandardMaterial color="#0f172a" />
-                </mesh>
-                {/* Top Drawer Handle */}
+            {/* F. Solid Cabinet Drawer Dividers & Handles */}
+            {!isGlassDoor && (
+              cabinet.cabinetType === 'ONE_DRAWER_BASE' ? (
                 <mesh position={[0, heightM * 0.25, depthM / 2 + 0.012]}>
-                  <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.012, 0.018]} />
+                  <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.014, 0.018]} />
                   <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
                 </mesh>
-                {/* Bottom Drawer Handle */}
-                <mesh position={[0, -heightM * 0.08, depthM / 2 + 0.012]}>
-                  <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.012, 0.018]} />
-                  <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
-                </mesh>
-              </group>
-            ) : cabinet.cabinetType === 'DRAWER_BASE' ? (
-              <group>
-                <mesh position={[0, heightM * 0.14, depthM / 2 + 0.002]}>
-                  <boxGeometry args={[widthM - 0.01, 0.006, 0.004]} />
-                  <meshStandardMaterial color="#0f172a" />
-                </mesh>
-                <mesh position={[0, -heightM * 0.12, depthM / 2 + 0.002]}>
-                  <boxGeometry args={[widthM - 0.01, 0.006, 0.004]} />
-                  <meshStandardMaterial color="#0f172a" />
-                </mesh>
-                <mesh position={[0, heightM * 0.28, depthM / 2 + 0.012]}>
-                  <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.01, 0.018]} />
-                  <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
-                </mesh>
-                <mesh position={[0, 0.02, depthM / 2 + 0.012]}>
-                  <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.01, 0.018]} />
-                  <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
-                </mesh>
-                <mesh position={[0, -heightM * 0.24, depthM / 2 + 0.012]}>
-                  <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.01, 0.018]} />
-                  <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
-                </mesh>
-              </group>
-            ) : hasDoubleDoor ? (
-              <group>
-                {/* Center Double-Door Vertical Shutter Seam */}
-                <mesh position={[0, plinthHeight / 2 - countertopThickness / 2, depthM / 2 + 0.008]}>
-                  <boxGeometry args={[0.006, heightM - plinthHeight - countertopThickness - 0.015, 0.004]} />
-                  <meshStandardMaterial color="#0f172a" />
-                </mesh>
-                {/* Twin Door Vertical Handles */}
-                <mesh position={[-Math.min(0.055, widthM * 0.12), heightM * 0.12, depthM / 2 + 0.014]}>
+              ) : cabinet.cabinetType === 'TWO_DRAWER_BASE' ? (
+                <group>
+                  <mesh position={[0, 0, depthM / 2 + 0.002]}>
+                    <boxGeometry args={[widthM - 0.01, 0.006, 0.004]} />
+                    <meshStandardMaterial color="#0f172a" />
+                  </mesh>
+                  <mesh position={[0, heightM * 0.25, depthM / 2 + 0.012]}>
+                    <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.012, 0.018]} />
+                    <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+                  </mesh>
+                  <mesh position={[0, -heightM * 0.08, depthM / 2 + 0.012]}>
+                    <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.012, 0.018]} />
+                    <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+                  </mesh>
+                </group>
+              ) : cabinet.cabinetType === 'DRAWER_BASE' ? (
+                <group>
+                  <mesh position={[0, heightM * 0.14, depthM / 2 + 0.002]}>
+                    <boxGeometry args={[widthM - 0.01, 0.006, 0.004]} />
+                    <meshStandardMaterial color="#0f172a" />
+                  </mesh>
+                  <mesh position={[0, -heightM * 0.12, depthM / 2 + 0.002]}>
+                    <boxGeometry args={[widthM - 0.01, 0.006, 0.004]} />
+                    <meshStandardMaterial color="#0f172a" />
+                  </mesh>
+                  <mesh position={[0, heightM * 0.28, depthM / 2 + 0.012]}>
+                    <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.01, 0.018]} />
+                    <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+                  </mesh>
+                  <mesh position={[0, 0.02, depthM / 2 + 0.012]}>
+                    <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.01, 0.018]} />
+                    <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+                  </mesh>
+                  <mesh position={[0, -heightM * 0.24, depthM / 2 + 0.012]}>
+                    <boxGeometry args={[Math.min(widthM * 0.65, widthM - 0.08), 0.01, 0.018]} />
+                    <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+                  </mesh>
+                </group>
+              ) : hasDoubleDoor ? (
+                <group>
+                  <mesh position={[0, plinthHeight / 2 - countertopThickness / 2, depthM / 2 + 0.002]}>
+                    <boxGeometry args={[0.006, heightM - plinthHeight - countertopThickness - 0.015, 0.004]} />
+                    <meshStandardMaterial color="#0f172a" />
+                  </mesh>
+                  <mesh position={[-Math.min(0.055, widthM * 0.12), heightM * 0.12, depthM / 2 + 0.012]}>
+                    <boxGeometry args={[0.012, 0.16, 0.018]} />
+                    <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+                  </mesh>
+                  <mesh position={[Math.min(0.055, widthM * 0.12), heightM * 0.12, depthM / 2 + 0.012]}>
+                    <boxGeometry args={[0.012, 0.16, 0.018]} />
+                    <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+                  </mesh>
+                </group>
+              ) : (
+                <mesh position={[widthM * 0.34, heightM * 0.12, depthM / 2 + 0.012]}>
                   <boxGeometry args={[0.012, 0.16, 0.018]} />
                   <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
                 </mesh>
-                <mesh position={[Math.min(0.055, widthM * 0.12), heightM * 0.12, depthM / 2 + 0.014]}>
-                  <boxGeometry args={[0.012, 0.16, 0.018]} />
-                  <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
-                </mesh>
-              </group>
-            ) : (
-              <mesh position={[widthM * 0.34, heightM * 0.12, depthM / 2 + 0.014]}>
-                <boxGeometry args={[0.012, 0.16, 0.018]} />
-                <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
-              </mesh>
-            )}
-
-            {/* G. Glass Door Front Panel (All Base Variants when shutterMaterial === 'GLASS') */}
-            {isGlassDoor && (
-              <group position={[0, plinthHeight / 2 - countertopThickness / 2, depthM / 2 + 0.003]}>
-                <mesh>
-                  <boxGeometry args={[widthM - 0.02, heightM - plinthHeight - countertopThickness - 0.025, 0.004]} />
-                  <meshStandardMaterial color="#09090b" metalness={0.85} roughness={0.2} />
-                </mesh>
-                <mesh position={[0, 0, 0.003]}>
-                  <boxGeometry args={[widthM - 0.06, heightM - plinthHeight - countertopThickness - 0.065, 0.004]} />
-                  <meshStandardMaterial color="#bae6fd" transparent opacity={0.58} roughness={0.08} metalness={0.25} />
-                </mesh>
-              </group>
+              )
             )}
           </group>
         )}
@@ -379,45 +384,46 @@ export const CabinetMesh = ({
         {/* 3. WALL CABINET RENDERING (Overhead) */}
         {isWall && (
           <group castShadow receiveShadow>
-            <mesh>
-              <boxGeometry args={[widthM, heightM, depthM]} />
-              <meshStandardMaterial
-                color={shutterColor}
-                roughness={cabinet.shutterMaterial === 'ACRYLIC' ? 0.2 : 0.6}
+            {isGlassDoor ? (
+              <GlassDoorCompartment
+                width={widthM}
+                height={heightM}
+                depth={depthM}
+                carcassColor={shutterColor}
+                hasDoubleDoor={hasDoubleDoor}
+                shelfCount={1}
               />
-            </mesh>
-            {isGlassDoor && (
-              <group position={[0, 0, depthM / 2 + 0.003]}>
-                <mesh>
-                  <boxGeometry args={[widthM - 0.02, heightM - 0.03, 0.004]} />
-                  <meshStandardMaterial color="#09090b" metalness={0.85} roughness={0.2} />
-                </mesh>
-                <mesh position={[0, 0, 0.003]}>
-                  <boxGeometry args={[widthM - 0.06, heightM - 0.07, 0.004]} />
-                  <meshStandardMaterial color="#bae6fd" transparent opacity={0.6} roughness={0.08} metalness={0.25} />
-                </mesh>
-              </group>
-            )}
-            {hasDoubleDoor ? (
-              <group>
-                <mesh position={[0, 0, depthM / 2 + 0.008]}>
-                  <boxGeometry args={[0.006, heightM - 0.015, 0.004]} />
-                  <meshStandardMaterial color="#0f172a" />
-                </mesh>
-                <mesh position={[-Math.min(0.055, widthM * 0.12), -heightM * 0.22, depthM / 2 + 0.012]}>
-                  <boxGeometry args={[0.01, 0.14, 0.015]} />
-                  <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.2} />
-                </mesh>
-                <mesh position={[Math.min(0.055, widthM * 0.12), -heightM * 0.22, depthM / 2 + 0.012]}>
-                  <boxGeometry args={[0.01, 0.14, 0.015]} />
-                  <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.2} />
-                </mesh>
-              </group>
             ) : (
-              <mesh position={[widthM * 0.34, -heightM * 0.22, depthM / 2 + 0.012]}>
-                <boxGeometry args={[0.01, 0.14, 0.015]} />
-                <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.2} />
-              </mesh>
+              <>
+                <mesh>
+                  <boxGeometry args={[widthM, heightM, depthM]} />
+                  <meshStandardMaterial
+                    color={shutterColor}
+                    roughness={cabinet.shutterMaterial === 'ACRYLIC' ? 0.2 : 0.6}
+                  />
+                </mesh>
+                {hasDoubleDoor ? (
+                  <group>
+                    <mesh position={[0, 0, depthM / 2 + 0.002]}>
+                      <boxGeometry args={[0.006, heightM - 0.015, 0.004]} />
+                      <meshStandardMaterial color="#0f172a" />
+                    </mesh>
+                    <mesh position={[-Math.min(0.055, widthM * 0.12), -heightM * 0.22, depthM / 2 + 0.01]}>
+                      <boxGeometry args={[0.01, 0.14, 0.015]} />
+                      <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.2} />
+                    </mesh>
+                    <mesh position={[Math.min(0.055, widthM * 0.12), -heightM * 0.22, depthM / 2 + 0.01]}>
+                      <boxGeometry args={[0.01, 0.14, 0.015]} />
+                      <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.2} />
+                    </mesh>
+                  </group>
+                ) : (
+                  <mesh position={[widthM * 0.34, -heightM * 0.22, depthM / 2 + 0.01]}>
+                    <boxGeometry args={[0.01, 0.14, 0.015]} />
+                    <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.2} />
+                  </mesh>
+                )}
+              </>
             )}
           </group>
         )}
@@ -430,53 +436,55 @@ export const CabinetMesh = ({
               <meshStandardMaterial color="#020617" roughness={0.9} />
             </mesh>
 
-            <mesh position={[0, plinthHeight / 2, 0]}>
-              <boxGeometry args={[widthM, heightM - plinthHeight, depthM]} />
-              <meshStandardMaterial
-                color={shutterColor}
-                roughness={0.4}
-                metalness={0.1}
+            {isGlassDoor ? (
+              <GlassDoorCompartment
+                width={widthM}
+                height={heightM - plinthHeight}
+                depth={depthM}
+                position={[0, plinthHeight / 2, 0]}
+                carcassColor={shutterColor}
+                hasDoubleDoor={hasDoubleDoor}
+                shelfCount={4}
+                verticalLed={true}
               />
-            </mesh>
-
-            <mesh position={[0, 0, depthM / 2 + 0.001]}>
-              <boxGeometry args={[widthM, 0.008, 0.002]} />
-              <meshStandardMaterial color="#0f172a" />
-            </mesh>
-
-            {isGlassDoor && (
-              <group position={[0, plinthHeight / 2, depthM / 2 + 0.003]}>
-                <mesh>
-                  <boxGeometry args={[widthM - 0.025, heightM - plinthHeight - 0.03, 0.004]} />
-                  <meshStandardMaterial color="#09090b" metalness={0.85} roughness={0.2} />
+            ) : (
+              <>
+                <mesh position={[0, plinthHeight / 2, 0]}>
+                  <boxGeometry args={[widthM, heightM - plinthHeight, depthM]} />
+                  <meshStandardMaterial
+                    color={shutterColor}
+                    roughness={0.4}
+                    metalness={0.1}
+                  />
                 </mesh>
-                <mesh position={[0, 0, 0.003]}>
-                  <boxGeometry args={[widthM - 0.065, heightM - plinthHeight - 0.08, 0.004]} />
-                  <meshStandardMaterial color="#bae6fd" transparent opacity={0.58} roughness={0.08} metalness={0.25} />
-                </mesh>
-              </group>
-            )}
 
-            {hasDoubleDoor ? (
-              <group>
-                <mesh position={[0, plinthHeight / 2, depthM / 2 + 0.008]}>
-                  <boxGeometry args={[0.006, heightM - plinthHeight - 0.02, 0.004]} />
+                <mesh position={[0, 0, depthM / 2 + 0.001]}>
+                  <boxGeometry args={[widthM, 0.008, 0.002]} />
                   <meshStandardMaterial color="#0f172a" />
                 </mesh>
-                <mesh position={[-Math.min(0.06, widthM * 0.12), 0.2, depthM / 2 + 0.014]}>
-                  <boxGeometry args={[0.015, 0.35, 0.015]} />
-                  <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
-                </mesh>
-                <mesh position={[Math.min(0.06, widthM * 0.12), 0.2, depthM / 2 + 0.014]}>
-                  <boxGeometry args={[0.015, 0.35, 0.015]} />
-                  <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
-                </mesh>
-              </group>
-            ) : (
-              <mesh position={[widthM / 3, 0.2, depthM / 2 + 0.014]}>
-                <boxGeometry args={[0.015, 0.35, 0.015]} />
-                <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
-              </mesh>
+
+                {hasDoubleDoor ? (
+                  <group>
+                    <mesh position={[0, plinthHeight / 2, depthM / 2 + 0.002]}>
+                      <boxGeometry args={[0.006, heightM - plinthHeight - 0.02, 0.004]} />
+                      <meshStandardMaterial color="#0f172a" />
+                    </mesh>
+                    <mesh position={[-Math.min(0.06, widthM * 0.12), 0.2, depthM / 2 + 0.012]}>
+                      <boxGeometry args={[0.015, 0.35, 0.015]} />
+                      <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+                    </mesh>
+                    <mesh position={[Math.min(0.06, widthM * 0.12), 0.2, depthM / 2 + 0.012]}>
+                      <boxGeometry args={[0.015, 0.35, 0.015]} />
+                      <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+                    </mesh>
+                  </group>
+                ) : (
+                  <mesh position={[widthM / 3, 0.2, depthM / 2 + 0.012]}>
+                    <boxGeometry args={[0.015, 0.35, 0.015]} />
+                    <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.2} />
+                  </mesh>
+                )}
+              </>
             )}
           </group>
         )}
@@ -494,27 +502,26 @@ export const CabinetMesh = ({
               <meshStandardMaterial color="#020617" roughness={0.9} />
             </mesh>
 
-            {/* Carcass Back Arm + Left Extension Arm (flush non-overlapping join) */}
-            <mesh position={[0, plinthHeight / 2 - countertopThickness / 2, -depthM / 2 + wingM / 2]} castShadow receiveShadow>
-              <boxGeometry args={[widthM, heightM - plinthHeight - countertopThickness, wingM]} />
-              <meshStandardMaterial color={shutterColor} roughness={cabinet.shutterMaterial === 'ACRYLIC' ? 0.2 : 0.6} metalness={0.1} />
-            </mesh>
-            <mesh position={[-widthM / 2 + wingM / 2, plinthHeight / 2 - countertopThickness / 2, wingM / 2]} castShadow receiveShadow>
-              <boxGeometry args={[wingM, heightM - plinthHeight - countertopThickness, armExtDepthM]} />
-              <meshStandardMaterial color={shutterColor} roughness={cabinet.shutterMaterial === 'ACRYLIC' ? 0.2 : 0.6} metalness={0.1} />
-            </mesh>
-
-            {isGlassDoor && (
-              <group>
-                <mesh position={[widthM / 2 - armExtWidthM / 2, plinthHeight / 2 - countertopThickness / 2, -depthM / 2 + wingM + 0.004]}>
-                  <boxGeometry args={[Math.max(0.08, armExtWidthM - 0.04), heightM - plinthHeight - countertopThickness - 0.06, 0.004]} />
-                  <meshStandardMaterial color="#bae6fd" transparent opacity={0.58} roughness={0.08} metalness={0.25} />
+            {isGlassDoor ? (
+              <GlassCornerCompartment
+                width={widthM}
+                height={heightM - plinthHeight - countertopThickness}
+                depth={depthM}
+                wing={wingM}
+                position={[0, plinthHeight / 2 - countertopThickness / 2, 0]}
+                carcassColor={shutterColor}
+              />
+            ) : (
+              <>
+                <mesh position={[0, plinthHeight / 2 - countertopThickness / 2, -depthM / 2 + wingM / 2]} castShadow receiveShadow>
+                  <boxGeometry args={[widthM, heightM - plinthHeight - countertopThickness, wingM]} />
+                  <meshStandardMaterial color={shutterColor} roughness={cabinet.shutterMaterial === 'ACRYLIC' ? 0.2 : 0.6} metalness={0.1} />
                 </mesh>
-                <mesh position={[-widthM / 2 + wingM + 0.004, plinthHeight / 2 - countertopThickness / 2, depthM / 2 - armExtDepthM / 2]}>
-                  <boxGeometry args={[0.004, heightM - plinthHeight - countertopThickness - 0.06, Math.max(0.08, armExtDepthM - 0.04)]} />
-                  <meshStandardMaterial color="#bae6fd" transparent opacity={0.58} roughness={0.08} metalness={0.25} />
+                <mesh position={[-widthM / 2 + wingM / 2, plinthHeight / 2 - countertopThickness / 2, wingM / 2]} castShadow receiveShadow>
+                  <boxGeometry args={[wingM, heightM - plinthHeight - countertopThickness, armExtDepthM]} />
+                  <meshStandardMaterial color={shutterColor} roughness={cabinet.shutterMaterial === 'ACRYLIC' ? 0.2 : 0.6} metalness={0.1} />
                 </mesh>
-              </group>
+              </>
             )}
 
             {/* L-Countertop Slab */}
@@ -542,25 +549,25 @@ export const CabinetMesh = ({
         {/* 6. L-SHAPED OVERHEAD WALL CORNER CABINET */}
         {isWallCorner && (
           <group castShadow receiveShadow>
-            <mesh position={[0, 0, -depthM / 2 + wingM / 2]} castShadow receiveShadow>
-              <boxGeometry args={[widthM, heightM, wingM]} />
-              <meshStandardMaterial color={shutterColor} roughness={cabinet.shutterMaterial === 'ACRYLIC' ? 0.2 : 0.6} />
-            </mesh>
-            <mesh position={[-widthM / 2 + wingM / 2, 0, wingM / 2]} castShadow receiveShadow>
-              <boxGeometry args={[wingM, heightM, armExtDepthM]} />
-              <meshStandardMaterial color={shutterColor} roughness={cabinet.shutterMaterial === 'ACRYLIC' ? 0.2 : 0.6} />
-            </mesh>
-            {isGlassDoor && (
-              <group>
-                <mesh position={[widthM / 2 - armExtWidthM / 2, 0, -depthM / 2 + wingM + 0.004]}>
-                  <boxGeometry args={[Math.max(0.08, armExtWidthM - 0.04), heightM - 0.06, 0.004]} />
-                  <meshStandardMaterial color="#bae6fd" transparent opacity={0.6} roughness={0.08} metalness={0.25} />
+            {isGlassDoor ? (
+              <GlassCornerCompartment
+                width={widthM}
+                height={heightM}
+                depth={depthM}
+                wing={wingM}
+                carcassColor={shutterColor}
+              />
+            ) : (
+              <>
+                <mesh position={[0, 0, -depthM / 2 + wingM / 2]} castShadow receiveShadow>
+                  <boxGeometry args={[widthM, heightM, wingM]} />
+                  <meshStandardMaterial color={shutterColor} roughness={cabinet.shutterMaterial === 'ACRYLIC' ? 0.2 : 0.6} />
                 </mesh>
-                <mesh position={[-widthM / 2 + wingM + 0.004, 0, depthM / 2 - armExtDepthM / 2]}>
-                  <boxGeometry args={[0.004, heightM - 0.06, Math.max(0.08, armExtDepthM - 0.04)]} />
-                  <meshStandardMaterial color="#bae6fd" transparent opacity={0.6} roughness={0.08} metalness={0.25} />
+                <mesh position={[-widthM / 2 + wingM / 2, 0, wingM / 2]} castShadow receiveShadow>
+                  <boxGeometry args={[wingM, heightM, armExtDepthM]} />
+                  <meshStandardMaterial color={shutterColor} roughness={cabinet.shutterMaterial === 'ACRYLIC' ? 0.2 : 0.6} />
                 </mesh>
-              </group>
+              </>
             )}
             {/* Handles on both inner overhead faces */}
             <mesh position={[widthM / 2 - armExtWidthM / 2, -heightM / 3, -depthM / 2 + wingM + 0.01]}>
