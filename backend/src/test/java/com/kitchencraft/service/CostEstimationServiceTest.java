@@ -593,4 +593,35 @@ class CostEstimationServiceTest {
         assertThat(rollingLine.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(2));
         assertThat(response.getCountertopSubtotal()).isGreaterThan(BigDecimal.ZERO);
     }
+
+    @Test
+    @DisplayName("Should estimate split glass and ceiling loft glass tall units without countertop area")
+    void shouldEstimateSplitAndLoftGlassTallUnits() {
+        DesignCabinet splitGlassTall = DesignCabinet.builder()
+                .id(25L).design(testDesign).cabinetType(CabinetType.SPLIT_GLASS_TALL)
+                .widthMm(900).depthMm(600).heightMm(2100).build();
+        DesignCabinet loftGlassTall = DesignCabinet.builder()
+                .id(26L).design(testDesign).cabinetType(CabinetType.LOFT_GLASS_TALL)
+                .widthMm(900).depthMm(600).heightMm(2550).build();
+
+        testDesign.getCabinets().addAll(List.of(splitGlassTall, loftGlassTall));
+
+        when(userRepository.findByEmail(testUser.getEmail())).thenReturn(Optional.of(testUser));
+        when(designRepository.findById(100L)).thenReturn(Optional.of(testDesign));
+        setupDefaultMaterials();
+
+        CostEstimateResponse response = costEstimationService.calculateEstimate(100L, new EstimateRequest(), testUser.getEmail());
+
+        ItemizedCostResponse hingeLine = response.getLineItems().stream()
+                .filter(i -> i.getItemDescription().contains("Hinges"))
+                .findFirst().orElseThrow();
+        ItemizedCostResponse handleLine = response.getLineItems().stream()
+                .filter(i -> i.getItemDescription().contains("Handle"))
+                .findFirst().orElseThrow();
+
+        // Hinges: 4 + 6 = 10 pairs; Handles: 4 + 4 = 8; Tall units exclude countertop
+        assertThat(hingeLine.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(10));
+        assertThat(handleLine.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(8));
+        assertThat(response.getCountertopSubtotal()).isEqualByComparingTo(BigDecimal.ZERO);
+    }
 }

@@ -1,5 +1,9 @@
 import React from 'react';
-import { GlassDoorCompartment, GlassCornerCompartment } from './GlassDoorCompartment';
+import {
+  GlassDoorCompartment,
+  GlassCornerCompartment,
+  SplitGlassTallCompartment
+} from './GlassDoorCompartment';
 
 const OpenCarcassShell = ({ width, height, depth, carcassColor, interiorColor, roughness }) => {
   const t = Math.min(0.018, width * 0.06, depth * 0.06);
@@ -402,6 +406,22 @@ export const SpecialtyCabinetBody = ({
         depth={depth}
         position={position}
         carcassColor={carcassColor}
+        roughness={roughness}
+      />
+    );
+  }
+
+  if (variant === 'SPLIT_GLASS_TALL' || variant === 'LOFT_GLASS_TALL') {
+    return (
+      <SplitGlassTallCompartment
+        width={width}
+        height={height}
+        depth={depth}
+        position={position}
+        carcassColor={carcassColor}
+        hasDoubleDoor={hasDoubleDoor}
+        hasLoft={variant === 'LOFT_GLASS_TALL'}
+        realistic={realistic}
         roughness={roughness}
       />
     );

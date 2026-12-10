@@ -52,7 +52,12 @@ export const isWallElevatedType = (cabinetType) =>
 export const isTallCabinetType = (cabinetType) =>
   cabinetType === 'TALL' ||
   cabinetType === 'SINGLE_DOOR_TALL' ||
-  cabinetType === 'DOUBLE_DOOR_TALL';
+  cabinetType === 'DOUBLE_DOOR_TALL' ||
+  cabinetType === 'SPLIT_GLASS_TALL' ||
+  cabinetType === 'LOFT_GLASS_TALL';
+
+export const isSplitGlassTallType = (cabinetType) =>
+  cabinetType === 'SPLIT_GLASS_TALL' || cabinetType === 'LOFT_GLASS_TALL';
 
 export const isDoubleDoorCabinet = (cabinet) => {
   if (!cabinet) return false;
@@ -72,7 +77,13 @@ export const isDoubleDoorCabinet = (cabinet) => {
   ) {
     return false;
   }
-  if (type === 'BASE' || type === 'WALL' || type === 'TALL') {
+  if (
+    type === 'BASE' ||
+    type === 'WALL' ||
+    type === 'TALL' ||
+    type === 'SPLIT_GLASS_TALL' ||
+    type === 'LOFT_GLASS_TALL'
+  ) {
     return (cabinet.widthMm || 0) >= 600;
   }
   return false;
@@ -727,6 +738,54 @@ export const PREDEFINED_CABINETS = [
         notes: 'Full-height tall larder with pull-out ventilated wire mesh drawer baskets'
       },
       {
+        cabinetType: 'LOFT_GLASS_TALL',
+        name: 'Split Glass Tall + Top Loft (Double)',
+        widthMm: 900,
+        depthMm: 600,
+        heightMm: 2550,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#7cb5c9',
+        notes: '3-tier ceiling tall unit: solid double base, black-framed transparent glass mid showcase & top loft doors'
+      },
+      {
+        cabinetType: 'LOFT_GLASS_TALL',
+        name: 'Split Glass Tall + Top Loft (Compact)',
+        widthMm: 600,
+        depthMm: 600,
+        heightMm: 2550,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#7cb5c9',
+        notes: 'Compact 3-tier ceiling tall unit with solid base, mid glass display & upper loft doors'
+      },
+      {
+        cabinetType: 'SPLIT_GLASS_TALL',
+        name: 'Split Glass Crockery Tall (Double)',
+        widthMm: 900,
+        depthMm: 600,
+        heightMm: 2100,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#7cb5c9',
+        notes: 'Two-tier double-door tall crockery unit with solid lower doors & black-framed transparent glass upper showcase'
+      },
+      {
+        cabinetType: 'SPLIT_GLASS_TALL',
+        name: 'Split Glass Crockery Tall (Single)',
+        widthMm: 450,
+        depthMm: 600,
+        heightMm: 2100,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#7cb5c9',
+        notes: 'Slim single-door split tall cabinet with solid lower door & black-framed glass upper door'
+      },
+      {
         cabinetType: 'TALL',
         name: 'Rolling Shutter Appliance Tall',
         widthMm: 600,
@@ -790,6 +849,7 @@ export const CABINET_COLOR_PALETTE = [
   { name: 'Terracotta Rust', hex: '#b45309', category: 'Woods & Earth' },
   // Designer Luxury Accents
   { name: 'Navy Blue', hex: '#1e3a5f', category: 'Designer Accents' },
+  { name: 'Sky Aqua', hex: '#7cb5c9', category: 'Designer Accents' },
   { name: 'Sky Cyan', hex: '#38bdf8', category: 'Designer Accents' },
   { name: 'Sage Green', hex: '#65816b', category: 'Designer Accents' },
   { name: 'Emerald Green', hex: '#064e3b', category: 'Designer Accents' },

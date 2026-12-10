@@ -31,6 +31,8 @@ const CABINET_COLORS = {
   TALL: { fill: '#064e3b', stroke: '#10b981', text: '#d1fae5' },
   SINGLE_DOOR_TALL: { fill: '#064e3b', stroke: '#10b981', text: '#d1fae5' },
   DOUBLE_DOOR_TALL: { fill: '#064e3b', stroke: '#34d399', text: '#d1fae5' },
+  SPLIT_GLASS_TALL: { fill: '#0e7490', stroke: '#38bdf8', text: '#ecfeff' },
+  LOFT_GLASS_TALL: { fill: '#0e7490', stroke: '#22d3ee', text: '#ecfeff' },
   CORNER: { fill: '#3730a3', stroke: '#6366f1', text: '#ede9fe' }
 };
 

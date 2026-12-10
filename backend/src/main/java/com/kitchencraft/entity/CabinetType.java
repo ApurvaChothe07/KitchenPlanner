@@ -11,6 +11,8 @@ public enum CabinetType {
     TALL,
     SINGLE_DOOR_TALL,
     DOUBLE_DOOR_TALL,
+    SPLIT_GLASS_TALL,
+    LOFT_GLASS_TALL,
     CORNER,
     SINK_BASE,
     HOB_BASE,

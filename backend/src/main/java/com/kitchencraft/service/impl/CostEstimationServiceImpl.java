@@ -164,7 +164,9 @@ public class CostEstimationServiceImpl implements CostEstimationService {
             } else if (isMeshDrawerShutter) {
                 int meshBaskets = (cab.getCabinetType() == CabinetType.TALL
                         || cab.getCabinetType() == CabinetType.SINGLE_DOOR_TALL
-                        || cab.getCabinetType() == CabinetType.DOUBLE_DOOR_TALL) ? 4
+                        || cab.getCabinetType() == CabinetType.DOUBLE_DOOR_TALL
+                        || cab.getCabinetType() == CabinetType.SPLIT_GLASS_TALL
+                        || cab.getCabinetType() == CabinetType.LOFT_GLASS_TALL) ? 4
                         : cab.getCabinetType() == CabinetType.ONE_DRAWER_BASE ? 1
                         : cab.getCabinetType() == CabinetType.TWO_DRAWER_BASE ? 2
                         : 3;
@@ -197,6 +199,12 @@ public class CostEstimationServiceImpl implements CostEstimationService {
             } else if (cab.getCabinetType() == CabinetType.DOUBLE_DOOR_TALL) {
                 totalHingesPairs += 4;
                 totalHandles += 2;
+            } else if (cab.getCabinetType() == CabinetType.SPLIT_GLASS_TALL) {
+                totalHingesPairs += (cab.getWidthMm() >= 600 ? 4 : 2);
+                totalHandles += (cab.getWidthMm() >= 600 ? 4 : 2);
+            } else if (cab.getCabinetType() == CabinetType.LOFT_GLASS_TALL) {
+                totalHingesPairs += (cab.getWidthMm() >= 600 ? 6 : 3);
+                totalHandles += (cab.getWidthMm() >= 600 ? 4 : 2);
             } else if (cab.getCabinetType() == CabinetType.WALL) {
                 if (cab.getWidthMm() > 700) {
                     totalLiftUpSets++;

@@ -727,7 +727,7 @@ export const autoArrangeExistingCabinets = (
 
   cabinets.forEach((cab) => {
     const type = (cab.cabinetType || 'BASE').toUpperCase();
-    if (type === 'TALL' || type === 'SINGLE_DOOR_TALL' || type === 'DOUBLE_DOOR_TALL') {
+    if (type.includes('TALL')) {
       tallUnits.push(cab);
     } else if (type === 'CORNER') {
       cornerBaseUnits.push(cab);

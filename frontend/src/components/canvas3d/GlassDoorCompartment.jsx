@@ -378,3 +378,101 @@ export const GlassCornerCompartment = ({
     </group>
   );
 };
+
+/**
+ * Multi-tier Tall Crockery Unit matching modern Indian modular cabinetry:
+ * solid lower double doors + middle/upper black-framed transparent glass display
+ * + optional ceiling-touching top loft doors.
+ */
+export const SplitGlassTallCompartment = ({
+  width,
+  height,
+  depth,
+  position = [0, 0, 0],
+  carcassColor = '#7cb5c9',
+  hasDoubleDoor = true,
+  hasLoft = false,
+  realistic = false,
+  roughness = 0.28
+}) => {
+  const gap = 0.006;
+  const botH = hasLoft ? height * 0.35 : height * 0.42;
+  const loftH = hasLoft ? height * 0.2 - gap : 0;
+  const glassH = Math.max(0.25, height - botH - loftH - gap * (hasLoft ? 2 : 1));
+
+  const botY = -height / 2 + botH / 2;
+  const glassY = -height / 2 + botH + gap + glassH / 2;
+  const loftY = height / 2 - loftH / 2;
+  const handleOffsetX = Math.min(0.055, width * 0.12);
+
+  return (
+    <group position={position}>
+      {/* 1. Bottom Solid Cabinet Section */}
+      <mesh position={[0, botY, 0]} castShadow receiveShadow>
+        <boxGeometry args={[width, botH, depth]} />
+        {realistic ? (
+          <meshPhysicalMaterial color={carcassColor} roughness={roughness} metalness={0.06} clearcoat={0.55} clearcoatRoughness={0.12} />
+        ) : (
+          <meshStandardMaterial color={carcassColor} roughness={roughness} metalness={0.1} />
+        )}
+      </mesh>
+      {hasDoubleDoor ? (
+        <>
+          <mesh position={[0, botY, depth / 2 + 0.002]}>
+            <boxGeometry args={[0.006, botH - 0.015, 0.004]} />
+            <meshStandardMaterial color="#09090b" />
+          </mesh>
+          <mesh position={[-handleOffsetX, botY + botH * 0.22, depth / 2 + 0.012]}>
+            <boxGeometry args={[0.012, 0.18, 0.016]} />
+            <meshStandardMaterial color="#09090b" metalness={0.8} roughness={0.25} />
+          </mesh>
+          <mesh position={[handleOffsetX, botY + botH * 0.22, depth / 2 + 0.012]}>
+            <boxGeometry args={[0.012, 0.18, 0.016]} />
+            <meshStandardMaterial color="#09090b" metalness={0.8} roughness={0.25} />
+          </mesh>
+        </>
+      ) : (
+        <mesh position={[width * 0.34, botY + botH * 0.22, depth / 2 + 0.012]}>
+          <boxGeometry args={[0.012, 0.18, 0.016]} />
+          <meshStandardMaterial color="#09090b" metalness={0.8} roughness={0.25} />
+        </mesh>
+      )}
+
+      {/* 2. Black-Framed Transparent Glass Showcase Section */}
+      <GlassDoorCompartment
+        width={width}
+        height={glassH}
+        depth={depth}
+        position={[0, glassY, 0]}
+        carcassColor={carcassColor}
+        interiorColor="#ecece3"
+        hasDoubleDoor={hasDoubleDoor}
+        shelfCount={2}
+        verticalLed={false}
+        enablePointLight={realistic}
+        realistic={realistic}
+        roughness={roughness}
+      />
+
+      {/* 3. Optional Top Loft Storage Doors */}
+      {hasLoft && loftH > 0.05 && (
+        <group>
+          <mesh position={[0, loftY, 0]} castShadow receiveShadow>
+            <boxGeometry args={[width, loftH, depth]} />
+            {realistic ? (
+              <meshPhysicalMaterial color={carcassColor} roughness={roughness} metalness={0.06} clearcoat={0.55} clearcoatRoughness={0.12} />
+            ) : (
+              <meshStandardMaterial color={carcassColor} roughness={roughness} metalness={0.1} />
+            )}
+          </mesh>
+          {hasDoubleDoor && (
+            <mesh position={[0, loftY, depth / 2 + 0.002]}>
+              <boxGeometry args={[0.005, loftH - 0.012, 0.004]} />
+              <meshStandardMaterial color="#09090b" />
+            </mesh>
+          )}
+        </group>
+      )}
+    </group>
+  );
+};

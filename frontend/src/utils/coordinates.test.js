@@ -246,10 +246,12 @@ const extraCabinetsToTest = [
   { id: 913, cabinetType: 'SINGLE_DOOR_WALL', widthMm: 450, depthMm: 350, heightMm: 720, posZ: 1450, posX: 100, posY: 100 },
   { id: 914, cabinetType: 'DOUBLE_DOOR_WALL', widthMm: 900, depthMm: 350, heightMm: 720, posZ: 1450, posX: 100, posY: 100 },
   { id: 915, cabinetType: 'SINGLE_DOOR_TALL', widthMm: 450, depthMm: 600, heightMm: 2100, posX: 100, posY: 100 },
-  { id: 916, cabinetType: 'DOUBLE_DOOR_TALL', widthMm: 900, depthMm: 600, heightMm: 2100, posX: 100, posY: 100 }
+  { id: 916, cabinetType: 'DOUBLE_DOOR_TALL', widthMm: 900, depthMm: 600, heightMm: 2100, posX: 100, posY: 100 },
+  { id: 917, cabinetType: 'SPLIT_GLASS_TALL', widthMm: 900, depthMm: 600, heightMm: 2100, posX: 100, posY: 100 },
+  { id: 918, cabinetType: 'LOFT_GLASS_TALL', widthMm: 900, depthMm: 600, heightMm: 2550, posX: 100, posY: 100 }
 ];
 
-// Verify catalog contains 1-Drawer, 2-Drawer, L-Corner, and Single/Double Door cabinet options
+// Verify catalog contains 1-Drawer, 2-Drawer, L-Corner, Single/Double Door, and Split/Loft Glass Tall options
 const baseCatalogItems = PREDEFINED_CABINETS.find((c) => c.category === 'Base Cabinets').items;
 const wallCatalogItems = PREDEFINED_CABINETS.find((c) => c.category === 'Wall Cabinets (Overhead)').items;
 const tallCatalogItems = PREDEFINED_CABINETS.find((c) => c.category === 'Tall Units').items;
@@ -263,8 +265,12 @@ assert.ok(wallCatalogItems.some((item) => item.cabinetType === 'DOUBLE_DOOR_WALL
 assert.ok(wallCatalogItems.some((item) => item.cabinetType === 'WALL_CORNER'), 'Catalog must include L-Corner Wall options');
 assert.ok(tallCatalogItems.some((item) => item.cabinetType === 'SINGLE_DOOR_TALL'), 'Catalog must include Single Door Tall options');
 assert.ok(tallCatalogItems.some((item) => item.cabinetType === 'DOUBLE_DOOR_TALL'), 'Catalog must include Double Door Tall options');
+assert.ok(tallCatalogItems.some((item) => item.cabinetType === 'SPLIT_GLASS_TALL'), 'Catalog must include Split Glass Tall options');
+assert.ok(tallCatalogItems.some((item) => item.cabinetType === 'LOFT_GLASS_TALL'), 'Catalog must include Loft Glass Tall options');
 assert.strictEqual(isDoubleDoorCabinet({ cabinetType: 'SINGLE_DOOR_BASE', widthMm: 600 }), false, 'Wide SINGLE_DOOR_BASE remains single door');
 assert.strictEqual(isDoubleDoorCabinet({ cabinetType: 'DOUBLE_DOOR_BASE', widthMm: 600 }), true, 'DOUBLE_DOOR_BASE renders twin doors');
+assert.strictEqual(isDoubleDoorCabinet({ cabinetType: 'LOFT_GLASS_TALL', widthMm: 900 }), true, '900mm LOFT_GLASS_TALL uses double doors');
+assert.strictEqual(isDoubleDoorCabinet({ cabinetType: 'SPLIT_GLASS_TALL', widthMm: 450 }), false, '450mm SPLIT_GLASS_TALL uses single door');
 
 // Verify Glass Door Cabinets category covers every cabinet type including Tall units
 const glassCatalogCategory = PREDEFINED_CABINETS.find((c) => c.category === 'Glass Door Cabinets');

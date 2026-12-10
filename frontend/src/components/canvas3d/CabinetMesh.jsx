@@ -54,7 +54,12 @@ export const CabinetMesh = ({
   const isGlassDoor = isGlassDoorCabinet(cabinet);
   const isMeshDrawer = isMeshDrawerCabinet(cabinet);
   const isRollingShutter = isRollingShutterCabinet(cabinet);
-  const specialtyVariant = isGlassDoor
+  const isSplitGlassTall =
+    cabinet.cabinetType === 'SPLIT_GLASS_TALL' ||
+    cabinet.cabinetType === 'LOFT_GLASS_TALL';
+  const specialtyVariant = isSplitGlassTall
+    ? cabinet.cabinetType
+    : isGlassDoor
     ? 'GLASS'
     : isMeshDrawer
     ? 'MESH_DRAWER'

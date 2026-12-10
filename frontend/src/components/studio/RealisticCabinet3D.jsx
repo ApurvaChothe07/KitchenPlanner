@@ -123,8 +123,13 @@ export const RealisticCabinet3D = ({
       (enableGlassShowcase &&
         (isTall || isWall) &&
         cabinet.notes?.toLowerCase().includes('glass')));
+  const isSplitGlassTall =
+    cabinet.cabinetType === 'SPLIT_GLASS_TALL' ||
+    cabinet.cabinetType === 'LOFT_GLASS_TALL';
   const specialtyVariant = !isRefrigerator
-    ? isGlassDisplay
+    ? isSplitGlassTall
+      ? cabinet.cabinetType
+      : isGlassDisplay
       ? 'GLASS'
       : isMeshDrawer
       ? 'MESH_DRAWER'
