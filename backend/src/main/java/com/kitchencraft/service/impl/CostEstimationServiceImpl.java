@@ -193,6 +193,9 @@ public class CostEstimationServiceImpl implements CostEstimationService {
             } else if (cab.getCabinetType() == CabinetType.DOUBLE_DOOR_BASE || cab.getCabinetType() == CabinetType.DOUBLE_DOOR_WALL) {
                 totalHingesPairs += 2;
                 totalHandles += 2;
+            } else if (cab.getCabinetType() == CabinetType.TRIPLE_DOOR_WALL) {
+                totalHingesPairs += 3;
+                totalHandles += 3;
             } else if (cab.getCabinetType() == CabinetType.SINGLE_DOOR_TALL) {
                 totalHingesPairs += 2;
                 totalHandles += 1;

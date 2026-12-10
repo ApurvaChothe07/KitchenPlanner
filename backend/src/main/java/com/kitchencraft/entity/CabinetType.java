@@ -7,6 +7,7 @@ public enum CabinetType {
     WALL,
     SINGLE_DOOR_WALL,
     DOUBLE_DOOR_WALL,
+    TRIPLE_DOOR_WALL,
     WALL_CORNER,
     TALL,
     SINGLE_DOOR_TALL,

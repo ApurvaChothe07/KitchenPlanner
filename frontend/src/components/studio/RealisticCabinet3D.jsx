@@ -5,6 +5,7 @@ import { to3DCoordinates, getCornerWingDepthMm,
   isWallCabinetType,
   isTallCabinetType,
   isDoubleDoorCabinet,
+  getCabinetDoorCount,
   isGlassDoorCabinet,
   isMeshDrawerCabinet,
   isRollingShutterCabinet
@@ -36,6 +37,7 @@ export const RealisticCabinet3D = ({
   const isWall = isWallCabinetType(cabinet.cabinetType);
   const isTall = isTallCabinetType(cabinet.cabinetType);
   const hasDoubleDoor = isDoubleDoorCabinet(cabinet);
+  const doorCount = getCabinetDoorCount(cabinet);
   const wingM = (isBaseCorner || isWallCorner) ? getCornerWingDepthMm(cabinet) / 1000 : depthM;
   const armExtDepthM = Math.max(0.05, depthM - wingM);
   const armExtWidthM = Math.max(0.05, widthM - wingM);
@@ -409,7 +411,9 @@ export const RealisticCabinet3D = ({
               depth={depthM}
               carcassColor={shutterColor}
               hasDoubleDoor={hasDoubleDoor}
+              doorCount={doorCount}
               shelfCount={1}
+              enablePointLight={specialtyVariant === 'GLASS'}
               realistic={true}
               roughness={physicalProps.roughness}
             />
@@ -432,7 +436,22 @@ export const RealisticCabinet3D = ({
                 <boxGeometry args={[widthM - 0.01, 0.018, 0.01]} />
                 <meshStandardMaterial color="#0f172a" roughness={0.8} />
               </mesh>
-              {hasDoubleDoor ? (
+              {doorCount === 3 ? (
+                <>
+                  {[-widthM / 6, widthM / 6].map((mx, idx) => (
+                    <mesh key={idx} position={[mx, 0, depthM / 2 + 0.002]}>
+                      <boxGeometry args={[0.005, heightM - 0.025, 0.004]} />
+                      <meshStandardMaterial color="#09090b" />
+                    </mesh>
+                  ))}
+                  {[-widthM / 6 - 0.045, -widthM / 6 + 0.045, widthM / 6 + 0.045].map((hx, idx) => (
+                    <mesh key={`h-${idx}`} position={[hx, -heightM * 0.22, depthM / 2 + 0.01]}>
+                      <boxGeometry args={[0.008, 0.14, 0.012]} />
+                      <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
+                    </mesh>
+                  ))}
+                </>
+              ) : hasDoubleDoor ? (
                 <>
                   <mesh position={[0, 0, depthM / 2 + 0.002]}>
                     <boxGeometry args={[0.005, heightM - 0.025, 0.004]} />

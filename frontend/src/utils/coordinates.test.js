@@ -248,7 +248,8 @@ const extraCabinetsToTest = [
   { id: 915, cabinetType: 'SINGLE_DOOR_TALL', widthMm: 450, depthMm: 600, heightMm: 2100, posX: 100, posY: 100 },
   { id: 916, cabinetType: 'DOUBLE_DOOR_TALL', widthMm: 900, depthMm: 600, heightMm: 2100, posX: 100, posY: 100 },
   { id: 917, cabinetType: 'SPLIT_GLASS_TALL', widthMm: 900, depthMm: 600, heightMm: 2100, posX: 100, posY: 100 },
-  { id: 918, cabinetType: 'LOFT_GLASS_TALL', widthMm: 900, depthMm: 600, heightMm: 2550, posX: 100, posY: 100 }
+  { id: 918, cabinetType: 'LOFT_GLASS_TALL', widthMm: 900, depthMm: 600, heightMm: 2550, posX: 100, posY: 100 },
+  { id: 919, cabinetType: 'TRIPLE_DOOR_WALL', widthMm: 1200, depthMm: 350, heightMm: 720, posZ: 1450, posX: 100, posY: 100 }
 ];
 
 // Verify catalog contains 1-Drawer, 2-Drawer, L-Corner, Single/Double Door, and Split/Loft Glass Tall options
@@ -262,6 +263,7 @@ assert.ok(baseCatalogItems.some((item) => item.cabinetType === 'DOUBLE_DOOR_BASE
 assert.ok(baseCatalogItems.some((item) => item.cabinetType === 'CORNER'), 'Catalog must include L-Corner Base options');
 assert.ok(wallCatalogItems.some((item) => item.cabinetType === 'SINGLE_DOOR_WALL'), 'Catalog must include Single Door Wall options');
 assert.ok(wallCatalogItems.some((item) => item.cabinetType === 'DOUBLE_DOOR_WALL'), 'Catalog must include Double Door Wall options');
+assert.ok(wallCatalogItems.some((item) => item.cabinetType === 'TRIPLE_DOOR_WALL'), 'Catalog must include 3-Door Glass Wall Showcase options');
 assert.ok(wallCatalogItems.some((item) => item.cabinetType === 'WALL_CORNER'), 'Catalog must include L-Corner Wall options');
 assert.ok(tallCatalogItems.some((item) => item.cabinetType === 'SINGLE_DOOR_TALL'), 'Catalog must include Single Door Tall options');
 assert.ok(tallCatalogItems.some((item) => item.cabinetType === 'DOUBLE_DOOR_TALL'), 'Catalog must include Double Door Tall options');

@@ -624,4 +624,31 @@ class CostEstimationServiceTest {
         assertThat(handleLine.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(8));
         assertThat(response.getCountertopSubtotal()).isEqualByComparingTo(BigDecimal.ZERO);
     }
+
+    @Test
+    @DisplayName("Should estimate 3 hinges and 3 handles for TRIPLE_DOOR_WALL cabinet")
+    void shouldEstimateTripleDoorGlassWallUnit() {
+        DesignCabinet tripleGlassWall = DesignCabinet.builder()
+                .id(27L).design(testDesign).cabinetType(CabinetType.TRIPLE_DOOR_WALL)
+                .shutterMaterial("GLASS").widthMm(1200).depthMm(350).heightMm(720).posZ(1450.0).build();
+
+        testDesign.getCabinets().add(tripleGlassWall);
+
+        when(userRepository.findByEmail(testUser.getEmail())).thenReturn(Optional.of(testUser));
+        when(designRepository.findById(100L)).thenReturn(Optional.of(testDesign));
+        setupDefaultMaterials();
+
+        CostEstimateResponse response = costEstimationService.calculateEstimate(100L, new EstimateRequest(), testUser.getEmail());
+
+        ItemizedCostResponse hingeLine = response.getLineItems().stream()
+                .filter(i -> i.getItemDescription().contains("Hinges"))
+                .findFirst().orElseThrow();
+        ItemizedCostResponse handleLine = response.getLineItems().stream()
+                .filter(i -> i.getItemDescription().contains("Handle"))
+                .findFirst().orElseThrow();
+
+        assertThat(hingeLine.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(3));
+        assertThat(handleLine.getQuantity()).isEqualByComparingTo(BigDecimal.valueOf(3));
+        assertThat(response.getCountertopSubtotal()).isEqualByComparingTo(BigDecimal.ZERO);
+    }
 }

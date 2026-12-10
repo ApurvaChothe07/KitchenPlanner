@@ -13,6 +13,7 @@ export const GlassDoorCompartment = ({
   carcassColor = '#334155',
   interiorColor = '#f4f4df',
   hasDoubleDoor = false,
+  doorCount = 0,
   shelfCount = 1,
   drawerCount = 0,
   verticalLed = false,
@@ -20,6 +21,7 @@ export const GlassDoorCompartment = ({
   realistic = false,
   roughness = 0.35
 }) => {
+  const effectiveDoorCount = doorCount > 0 ? doorCount : hasDoubleDoor ? 2 : 1;
   const t = Math.min(0.018, width * 0.06, depth * 0.06);
   const innerW = Math.max(0.05, width - t * 2);
   const innerH = Math.max(0.05, height - t * 2);
@@ -28,6 +30,20 @@ export const GlassDoorCompartment = ({
   const doorZ = depth / 2 - ft / 2 + 0.002;
   const glassW = Math.max(0.04, width - fw * 2 - 0.004);
   const glassH = Math.max(0.04, height - fw * 2);
+
+  const verticalMullionXs =
+    effectiveDoorCount === 3
+      ? [-width / 6, width / 6]
+      : effectiveDoorCount === 2
+      ? [0]
+      : [];
+
+  const handlePositionsX =
+    effectiveDoorCount === 3
+      ? [-width / 6 - Math.min(0.04, width * 0.04), -width / 6 + Math.min(0.04, width * 0.04), width / 6 + Math.min(0.04, width * 0.04)]
+      : effectiveDoorCount === 2
+      ? [-Math.min(0.045, width * 0.1), Math.min(0.045, width * 0.1)]
+      : [width / 2 - fw - 0.012];
 
   const shelfIndices = Array.from({ length: Math.max(0, shelfCount) }, (_, i) => i + 1);
   const drawerDividerYs =
@@ -154,13 +170,14 @@ export const GlassDoorCompartment = ({
           <meshStandardMaterial {...frameMaterialProps} />
         </mesh>
 
-        {/* Center Double-Door Aluminum Mullion */}
-        {hasDoubleDoor && drawerCount === 0 && (
-          <mesh position={[0, 0, 0]} castShadow>
-            <boxGeometry args={[fw * 0.9, glassH, ft]} />
-            <meshStandardMaterial {...frameMaterialProps} />
-          </mesh>
-        )}
+        {/* Multi-Door Vertical Black Aluminum Mullions (2-door center or 3-door twin mullions) */}
+        {drawerCount === 0 &&
+          verticalMullionXs.map((mx, idx) => (
+            <mesh key={`mullion-${idx}`} position={[mx, 0, 0]} castShadow>
+              <boxGeometry args={[fw * 0.9, glassH, ft]} />
+              <meshStandardMaterial {...frameMaterialProps} />
+            </mesh>
+          ))}
 
         {/* Drawer Horizontal Aluminum Frame Dividers */}
         {drawerDividerYs.map((divY, idx) => (
@@ -229,22 +246,13 @@ export const GlassDoorCompartment = ({
               <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
             </mesh>
           </>
-        ) : hasDoubleDoor ? (
-          <>
-            <mesh position={[-Math.min(0.045, width * 0.1), 0, ft / 2 + 0.006]}>
-              <boxGeometry args={[0.008, Math.min(0.32, height * 0.28), 0.012]} />
-              <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.2} />
-            </mesh>
-            <mesh position={[Math.min(0.045, width * 0.1), 0, ft / 2 + 0.006]}>
-              <boxGeometry args={[0.008, Math.min(0.32, height * 0.28), 0.012]} />
-              <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.2} />
-            </mesh>
-          </>
         ) : (
-          <mesh position={[width / 2 - fw - 0.012, 0, ft / 2 + 0.006]}>
-            <boxGeometry args={[0.008, Math.min(0.32, height * 0.28), 0.012]} />
-            <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.2} />
-          </mesh>
+          handlePositionsX.map((hx, idx) => (
+            <mesh key={`handle-${idx}`} position={[hx, 0, ft / 2 + 0.006]}>
+              <boxGeometry args={[0.008, Math.min(0.32, height * 0.28), 0.012]} />
+              <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.2} />
+            </mesh>
+          ))
         )}
       </group>
     </group>

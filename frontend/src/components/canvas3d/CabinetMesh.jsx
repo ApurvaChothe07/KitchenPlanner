@@ -12,6 +12,7 @@ import {
   isWallCabinetType,
   isTallCabinetType,
   isDoubleDoorCabinet,
+  getCabinetDoorCount,
   isGlassDoorCabinet,
   isMeshDrawerCabinet,
   isRollingShutterCabinet
@@ -51,6 +52,7 @@ export const CabinetMesh = ({
   const isWall = isWallCabinetType(cabinet.cabinetType);
   const isTall = isTallCabinetType(cabinet.cabinetType);
   const hasDoubleDoor = isDoubleDoorCabinet(cabinet);
+  const doorCount = getCabinetDoorCount(cabinet);
   const isGlassDoor = isGlassDoorCabinet(cabinet);
   const isMeshDrawer = isMeshDrawerCabinet(cabinet);
   const isRollingShutter = isRollingShutterCabinet(cabinet);
@@ -409,6 +411,7 @@ export const CabinetMesh = ({
                 depth={depthM}
                 carcassColor={shutterColor}
                 hasDoubleDoor={hasDoubleDoor}
+                doorCount={doorCount}
                 shelfCount={1}
               />
             ) : (
@@ -420,7 +423,22 @@ export const CabinetMesh = ({
                     roughness={cabinet.shutterMaterial === 'ACRYLIC' ? 0.2 : 0.6}
                   />
                 </mesh>
-                {hasDoubleDoor ? (
+                {doorCount === 3 ? (
+                  <group>
+                    {[-widthM / 6, widthM / 6].map((mx, idx) => (
+                      <mesh key={idx} position={[mx, 0, depthM / 2 + 0.002]}>
+                        <boxGeometry args={[0.006, heightM - 0.015, 0.004]} />
+                        <meshStandardMaterial color="#0f172a" />
+                      </mesh>
+                    ))}
+                    {[-widthM / 6 - 0.045, -widthM / 6 + 0.045, widthM / 6 + 0.045].map((hx, idx) => (
+                      <mesh key={`h-${idx}`} position={[hx, -heightM * 0.22, depthM / 2 + 0.01]}>
+                        <boxGeometry args={[0.01, 0.14, 0.015]} />
+                        <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.2} />
+                      </mesh>
+                    ))}
+                  </group>
+                ) : hasDoubleDoor ? (
                   <group>
                     <mesh position={[0, 0, depthM / 2 + 0.002]}>
                       <boxGeometry args={[0.006, heightM - 0.015, 0.004]} />

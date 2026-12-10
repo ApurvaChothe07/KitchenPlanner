@@ -9,6 +9,7 @@ import {
   isCornerCabinetType,
   isWallElevatedType,
   isDoubleDoorCabinet,
+  getCabinetDoorCount,
   isGlassDoorCabinet,
   isMeshDrawerCabinet,
   isRollingShutterCabinet,
@@ -27,6 +28,7 @@ const CABINET_COLORS = {
   WALL: { fill: '#1e1b4b', stroke: '#818cf8', text: '#e0e7ff', dash: [4, 4] },
   SINGLE_DOOR_WALL: { fill: '#1e1b4b', stroke: '#818cf8', text: '#e0e7ff', dash: [4, 4] },
   DOUBLE_DOOR_WALL: { fill: '#1e1b4b', stroke: '#a5b4fc', text: '#e0e7ff', dash: [4, 4] },
+  TRIPLE_DOOR_WALL: { fill: '#1e1b4b', stroke: '#38bdf8', text: '#e0e7ff', dash: [4, 4] },
   WALL_CORNER: { fill: '#312e81', stroke: '#818cf8', text: '#e0e7ff', dash: [4, 4] },
   TALL: { fill: '#064e3b', stroke: '#10b981', text: '#d1fae5' },
   SINGLE_DOOR_TALL: { fill: '#064e3b', stroke: '#10b981', text: '#d1fae5' },
@@ -193,33 +195,32 @@ export const CabinetItem = ({
             shadowOpacity={isSelected ? 0.7 : 0.3}
             cornerRadius={2}
           />
-          {/* Internal Hatch / Door Line indicating front edge */}
-          {isDoubleDoorCabinet(cabinet) && !isRolling ? (
-            <>
-              <Rect
-                x={1}
-                y={depthPx - 4}
-                width={Math.max(2, widthPx / 2 - 3)}
-                height={3}
-                fill={frontAccentColor}
+          {/* Internal Hatch / Door Line indicating front edge (1, 2, or 3 doors) */}
+          {(() => {
+            const doorCount = getCabinetDoorCount(cabinet);
+            if (doorCount > 1 && !isRolling) {
+              const segW = (widthPx - (doorCount - 1) * 4 - 2) / doorCount;
+              return Array.from({ length: doorCount }, (_, idx) => (
+                <Rect
+                  key={idx}
+                  x={1 + idx * (segW + 4)}
+                  y={depthPx - 4}
+                  width={Math.max(2, segW)}
+                  height={3}
+                  fill={frontAccentColor}
+                />
+              ));
+            }
+            return (
+              <Line
+                points={[1, depthPx - 3, widthPx - 1, depthPx - 3]}
+                stroke={frontAccentColor}
+                strokeWidth={3}
+                dash={frontDash}
+                listening={false}
               />
-              <Rect
-                x={widthPx / 2 + 2}
-                y={depthPx - 4}
-                width={Math.max(2, widthPx / 2 - 3)}
-                height={3}
-                fill={frontAccentColor}
-              />
-            </>
-          ) : (
-            <Line
-              points={[1, depthPx - 3, widthPx - 1, depthPx - 3]}
-              stroke={frontAccentColor}
-              strokeWidth={3}
-              dash={frontDash}
-              listening={false}
-            />
-          )}
+            );
+          })()}
         </>
       )}
 

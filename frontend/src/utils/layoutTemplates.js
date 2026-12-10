@@ -733,7 +733,7 @@ export const autoArrangeExistingCabinets = (
       cornerBaseUnits.push(cab);
     } else if (type === 'WALL_CORNER') {
       wallCornerUnits.push(cab);
-    } else if (type === 'WALL' || type === 'SINGLE_DOOR_WALL' || type === 'DOUBLE_DOOR_WALL') {
+    } else if (type.includes('WALL')) {
       wallUnits.push(cab);
     } else if (type === 'SINK_BASE') {
       sinkUnits.push(cab);

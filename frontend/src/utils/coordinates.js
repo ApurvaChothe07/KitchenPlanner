@@ -44,7 +44,8 @@ export const isBaseCabinetType = (cabinetType) =>
 export const isWallCabinetType = (cabinetType) =>
   cabinetType === 'WALL' ||
   cabinetType === 'SINGLE_DOOR_WALL' ||
-  cabinetType === 'DOUBLE_DOOR_WALL';
+  cabinetType === 'DOUBLE_DOOR_WALL' ||
+  cabinetType === 'TRIPLE_DOOR_WALL';
 
 export const isWallElevatedType = (cabinetType) =>
   isWallCabinetType(cabinetType) || cabinetType === 'WALL_CORNER';
@@ -87,6 +88,12 @@ export const isDoubleDoorCabinet = (cabinet) => {
     return (cabinet.widthMm || 0) >= 600;
   }
   return false;
+};
+
+export const getCabinetDoorCount = (cabinet) => {
+  if (!cabinet) return 1;
+  if (cabinet.cabinetType === 'TRIPLE_DOOR_WALL') return 3;
+  return isDoubleDoorCabinet(cabinet) ? 2 : 1;
 };
 
 export const isGlassDoorCabinet = (cabinet) => {
@@ -353,6 +360,7 @@ const SPECIALTY_CATALOG_TEMPLATES = [
   { cabinetType: 'CORNER', label: 'L-Corner Base', widthMm: 900, depthMm: 900, heightMm: 860, posZ: 0, carcassMaterial: 'BWR_PLYWOOD' },
   { cabinetType: 'SINGLE_DOOR_WALL', label: 'Single Door Wall', widthMm: 450, depthMm: 350, heightMm: 720, posZ: 1450, carcassMaterial: 'MDF' },
   { cabinetType: 'DOUBLE_DOOR_WALL', label: 'Double Door Wall', widthMm: 600, depthMm: 350, heightMm: 720, posZ: 1450, carcassMaterial: 'MDF' },
+  { cabinetType: 'TRIPLE_DOOR_WALL', label: '3-Door Overhead Wall', widthMm: 1200, depthMm: 350, heightMm: 720, posZ: 1450, carcassMaterial: 'MDF' },
   { cabinetType: 'WALL', label: 'Wide Overhead Wall', widthMm: 900, depthMm: 350, heightMm: 720, posZ: 1450, carcassMaterial: 'MDF' },
   { cabinetType: 'WALL_CORNER', label: 'L-Corner Wall', widthMm: 600, depthMm: 600, heightMm: 720, posZ: 1450, carcassMaterial: 'MDF' },
   { cabinetType: 'SINGLE_DOOR_TALL', label: 'Single Door Tall', widthMm: 450, depthMm: 600, heightMm: 2100, posZ: 0, carcassMaterial: 'BWR_PLYWOOD' },
@@ -635,6 +643,54 @@ export const PREDEFINED_CABINETS = [
         shutterMaterial: 'ACRYLIC',
         finishColor: '#cbd5e1',
         notes: 'Wide double-door overhead wall cabinet with center divider'
+      },
+      {
+        cabinetType: 'TRIPLE_DOOR_WALL',
+        name: '3-Door Framed Glass Wall Showcase',
+        widthMm: 1200,
+        depthMm: 350,
+        heightMm: 720,
+        posZ: 1450,
+        carcassMaterial: 'MDF',
+        shutterMaterial: 'GLASS',
+        finishColor: '#0f172a',
+        notes: '3-door overhead black-framed transparent glass wall cabinet with glass shelf & warm top LED light'
+      },
+      {
+        cabinetType: 'TRIPLE_DOOR_WALL',
+        name: '3-Door Framed Glass Wall (Wide)',
+        widthMm: 1350,
+        depthMm: 350,
+        heightMm: 720,
+        posZ: 1450,
+        carcassMaterial: 'MDF',
+        shutterMaterial: 'GLASS',
+        finishColor: '#0f172a',
+        notes: 'Extra-wide 3-door overhead black-framed glass showcase with interior glass shelf & warm top LED'
+      },
+      {
+        cabinetType: 'DOUBLE_DOOR_WALL',
+        name: '2-Door Framed Glass Wall Showcase',
+        widthMm: 900,
+        depthMm: 350,
+        heightMm: 720,
+        posZ: 1450,
+        carcassMaterial: 'MDF',
+        shutterMaterial: 'GLASS',
+        finishColor: '#0f172a',
+        notes: 'Twin black-framed transparent glass overhead wall cabinet with glass shelf & warm LED light'
+      },
+      {
+        cabinetType: 'TRIPLE_DOOR_WALL',
+        name: '3-Door Solid Overhead Wall',
+        widthMm: 1200,
+        depthMm: 350,
+        heightMm: 720,
+        posZ: 1450,
+        carcassMaterial: 'MDF',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#cbd5e1',
+        notes: 'Wide 3-shutter flush acrylic overhead storage wall cabinet'
       },
       {
         cabinetType: 'WALL',
