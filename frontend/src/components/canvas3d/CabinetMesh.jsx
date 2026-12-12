@@ -28,7 +28,9 @@ import {
   getCabinetShelfConfig,
   isChimneyWallCabinet,
   getCabinetChimneyStyle,
-  getTallApplianceType
+  getTallApplianceType,
+  getRollingShutterColor,
+  isRollingComboCabinet
 } from '../../utils/coordinates';
 
 export const CabinetMesh = ({
@@ -72,6 +74,8 @@ export const CabinetMesh = ({
   const isOpenShelf = isOpenShelfCabinet(cabinet);
   const isChimneyWall = isChimneyWallCabinet(cabinet);
   const tallApplianceType = getTallApplianceType(cabinet);
+  const rollingColor = getRollingShutterColor(cabinet);
+  const hasRollingCombo = isRollingComboCabinet(cabinet);
   const handleType = getCabinetHandleType(cabinet);
   const shelfCfg = getCabinetShelfConfig(cabinet);
   const isSplitGlassTall =
@@ -281,6 +285,7 @@ export const CabinetMesh = ({
                 shelfDepthMm={shelfCfg.shelfDepthMm}
                 drawerCount={drawerCount}
                 handleType={handleType}
+                rollingColor={rollingColor}
               />
             ) : (
               <mesh
@@ -403,6 +408,7 @@ export const CabinetMesh = ({
                 shelfThicknessMm={shelfCfg.shelfThicknessMm}
                 shelfDepthMm={shelfCfg.shelfDepthMm}
                 handleType={handleType}
+                rollingColor={rollingColor}
                 isWall={true}
               />
             ) : (
@@ -470,6 +476,8 @@ export const CabinetMesh = ({
                     shelfThicknessMm={shelfCfg.shelfThicknessMm}
                     shelfDepthMm={shelfCfg.shelfDepthMm}
                     handleType={handleType}
+                    rollingColor={rollingColor}
+                    hasRollingComboDrawers={hasRollingCombo}
                     isTall={true}
                     verticalLed={true}
                   />
@@ -528,6 +536,7 @@ export const CabinetMesh = ({
                 wing={wingM}
                 position={[0, plinthHeight / 2 - countertopThickness / 2, 0]}
                 carcassColor={shutterColor}
+                rollingColor={rollingColor}
               />
             ) : (
               <>
@@ -580,6 +589,7 @@ export const CabinetMesh = ({
                 depth={depthM}
                 wing={wingM}
                 carcassColor={shutterColor}
+                rollingColor={rollingColor}
               />
             ) : (
               <>

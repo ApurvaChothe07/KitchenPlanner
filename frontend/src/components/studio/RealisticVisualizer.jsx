@@ -31,6 +31,7 @@ import {
   CABINET_COLOR_PALETTE,
   CABINET_HANDLE_TYPES,
   TALL_APPLIANCE_TYPES,
+  ROLLING_SHUTTER_COLORS,
   isLightColor,
   isBaseCabinetType,
   isWallElevatedType,
@@ -46,7 +47,9 @@ import {
   withCabinetShelfConfig,
   isChimneyWallCabinet,
   getTallApplianceType,
-  withTallApplianceType
+  withTallApplianceType,
+  getRollingShutterColor,
+  withRollingShutterColor
 } from '../../utils/coordinates';
 
 // Clean neutral empty room template for instant preview before uploading custom photo
@@ -86,6 +89,7 @@ export const RealisticVisualizer = ({
   const [studioAppliances, setStudioAppliances] = useState(DEFAULT_STUDIO_APPLIANCES);
   const [applianceOptions, setApplianceOptions] = useState(DEFAULT_APPLIANCE_OPTIONS);
   const [globalHandleOverride, setGlobalHandleOverride] = useState('CUSTOM');
+  const [globalRollingColorOverride, setGlobalRollingColorOverride] = useState('CUSTOM');
   const [enableGlassShowcase, setEnableGlassShowcase] = useState(false);
 
   const toggleStudioAppliance = (applianceId) => {
@@ -809,6 +813,40 @@ export const RealisticVisualizer = ({
                         );
                       })()}
 
+                    {isRollingShutterCabinet(selectedCabinet) && (
+                      <div>
+                        <span className="block text-[9px] text-emerald-300 font-semibold mb-1">
+                          Rolling Shutter Finish
+                        </span>
+                        <div className="grid grid-cols-2 gap-1">
+                          {ROLLING_SHUTTER_COLORS.map((rc) => {
+                            const active = getRollingShutterColor(selectedCabinet) === rc.id;
+                            return (
+                              <button
+                                key={rc.id}
+                                type="button"
+                                onClick={() => {
+                                  onUpdateCabinet(withRollingShutterColor(selectedCabinet, rc.id));
+                                  setGlobalRollingColorOverride('CUSTOM');
+                                }}
+                                className={`flex items-center justify-center space-x-1 px-1.5 py-1 rounded border text-[9px] font-medium ${
+                                  active
+                                    ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                                    : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
+                                }`}
+                              >
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full border border-white/30"
+                                  style={{ backgroundColor: rc.hex }}
+                                />
+                                <span>{rc.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                     {!isOpenShelfCabinet(selectedCabinet) &&
                       !isRollingShutterCabinet(selectedCabinet) &&
                       !isChimneyWallCabinet(selectedCabinet) && (
@@ -865,6 +903,39 @@ export const RealisticVisualizer = ({
                     title={opt.desc || 'Use each cabinet’s assigned handle'}
                   >
                     {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Global Rolling Shutter Color Preview (Silver vs Black) */}
+            <div>
+              <span className="text-[10px] text-slate-400 block mb-1">
+                Rolling Shutter Finish (All Units)
+              </span>
+              <div className="grid grid-cols-3 gap-1">
+                {[
+                  { id: 'CUSTOM', label: 'Design', hex: null },
+                  ...ROLLING_SHUTTER_COLORS
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setGlobalRollingColorOverride(opt.id)}
+                    className={`py-1 px-1.5 rounded border text-[10px] font-medium transition flex items-center justify-center space-x-1 ${
+                      globalRollingColorOverride === opt.id
+                        ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-200'
+                        : 'bg-slate-800/70 border-slate-700 text-slate-400 hover:text-slate-200'
+                    }`}
+                    title={opt.desc || 'Use each rolling shutter cabinet’s saved color'}
+                  >
+                    {opt.hex && (
+                      <span
+                        className="w-2.5 h-2.5 rounded-full border border-white/30 flex-shrink-0"
+                        style={{ backgroundColor: opt.hex }}
+                      />
+                    )}
+                    <span>{opt.label}</span>
                   </button>
                 ))}
               </div>
@@ -1132,6 +1203,7 @@ export const RealisticVisualizer = ({
                 studioAppliances={studioAppliances}
                 applianceOptions={applianceOptions}
                 globalHandleOverride={globalHandleOverride}
+                globalRollingColorOverride={globalRollingColorOverride}
                 enableGlassShowcase={enableGlassShowcase}
                 cameraPreset={cameraPreset}
                 calibration={calibration}

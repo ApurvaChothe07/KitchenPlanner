@@ -97,9 +97,20 @@ export const CabinetCatalogPanel = ({ onAddCabinet }) => {
                     </span>
                   )}
                   {item.shutterMaterial === 'ROLLING_SHUTTER' && (
-                    <span className="text-[9px] bg-emerald-950/80 text-emerald-300 px-1.5 py-0.5 rounded border border-emerald-600/50 font-medium">
-                      ROLLING
-                    </span>
+                    <>
+                      <span
+                        className={`text-[9px] px-1.5 py-0.5 rounded border font-medium ${
+                          item.notes?.includes('[rollingColor:BLACK]')
+                            ? 'bg-zinc-900 text-zinc-200 border-zinc-600'
+                            : 'bg-slate-200/15 text-slate-200 border-slate-400/50'
+                        }`}
+                      >
+                        {item.notes?.includes('[rollingColor:BLACK]') ? 'BLACK' : 'SILVER'}
+                      </span>
+                      <span className="text-[9px] bg-emerald-950/80 text-emerald-300 px-1.5 py-0.5 rounded border border-emerald-600/50 font-medium">
+                        ROLLING
+                      </span>
+                    </>
                   )}
                   <span className="text-[10px] bg-slate-900 px-1.5 py-0.5 rounded text-slate-400 border border-slate-700">
                     {item.cabinetType}

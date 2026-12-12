@@ -14,7 +14,9 @@ import { to3DCoordinates, getCornerWingDepthMm,
   getCabinetShelfConfig,
   isChimneyWallCabinet,
   getCabinetChimneyStyle,
-  getTallApplianceType
+  getTallApplianceType,
+  getRollingShutterColor,
+  isRollingComboCabinet
 } from '../../utils/coordinates';
 import { SpecialtyCabinetBody } from '../canvas3d/SpecialCabinetCompartment';
 import { DoorHandles3D, DrawerHandles3D, CornerHandles3D } from '../canvas3d/CabinetHandles3D';
@@ -44,6 +46,7 @@ export const RealisticCabinet3D = ({
   isFridgeEnabled = true,
   isChimneyEnabled = true,
   globalHandleOverride = 'CUSTOM',
+  globalRollingColorOverride = 'CUSTOM',
   enableGlassShowcase = false,
   isSelected = false,
   onSelectCabinet
@@ -134,6 +137,11 @@ export const RealisticCabinet3D = ({
   const isOpenShelf = isOpenShelfCabinet(cabinet);
   const isChimneyWall = isChimneyWallCabinet(cabinet);
   const tallApplianceType = getTallApplianceType(cabinet);
+  const hasRollingCombo = isRollingComboCabinet(cabinet);
+  const rollingColor =
+    globalRollingColorOverride && globalRollingColorOverride !== 'CUSTOM'
+      ? globalRollingColorOverride
+      : getRollingShutterColor(cabinet);
   const shelfCfg = getCabinetShelfConfig(cabinet);
   const handleType =
     globalHandleOverride && globalHandleOverride !== 'CUSTOM'
@@ -261,6 +269,7 @@ export const RealisticCabinet3D = ({
                   shelfDepthMm={shelfCfg.shelfDepthMm}
                   drawerCount={drawerCount}
                   handleType={handleType}
+                  rollingColor={rollingColor}
                   realistic={true}
                   roughness={physicalProps.roughness}
                 />
@@ -393,6 +402,7 @@ export const RealisticCabinet3D = ({
               shelfThicknessMm={shelfCfg.shelfThicknessMm}
               shelfDepthMm={shelfCfg.shelfDepthMm}
               handleType={handleType}
+              rollingColor={rollingColor}
               isWall={true}
               enablePointLight={specialtyVariant === 'GLASS' || specialtyVariant === 'OPEN_SHELF'}
               realistic={true}
@@ -468,6 +478,8 @@ export const RealisticCabinet3D = ({
                 shelfThicknessMm={shelfCfg.shelfThicknessMm}
                 shelfDepthMm={shelfCfg.shelfDepthMm}
                 handleType={handleType}
+                rollingColor={rollingColor}
+                hasRollingComboDrawers={hasRollingCombo}
                 isTall={true}
                 verticalLed={true}
                 enablePointLight={true}
@@ -573,6 +585,7 @@ export const RealisticCabinet3D = ({
               wing={wingM}
               position={[0, plinthHeight / 2 - countertopThickness / 2, 0]}
               carcassColor={shutterColor}
+              rollingColor={rollingColor}
               realistic={true}
               roughness={physicalProps.roughness}
             />
@@ -624,6 +637,7 @@ export const RealisticCabinet3D = ({
               depth={depthM}
               wing={wingM}
               carcassColor={shutterColor}
+              rollingColor={rollingColor}
               realistic={true}
               roughness={physicalProps.roughness}
             />

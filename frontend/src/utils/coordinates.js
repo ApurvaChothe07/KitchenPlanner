@@ -117,6 +117,38 @@ export const isRollingShutterCabinet = (cabinet) => {
   return notes.includes('rolling shutter') || notes.includes('tambour shutter');
 };
 
+export const ROLLING_SHUTTER_COLORS = [
+  { id: 'SILVER', label: 'Silver', hex: '#cbd5e1', desc: 'Brushed satin anodized silver tambour slats & frame' },
+  { id: 'BLACK', label: 'Black', hex: '#18181b', desc: 'Matte anodized obsidian black tambour slats & frame' }
+];
+
+export const getRollingShutterColor = (cabinet) => {
+  if (!cabinet) return 'SILVER';
+  const raw = (cabinet.rollingColor || readNoteTag(cabinet.notes, 'rollingColor') || '').toUpperCase();
+  if (raw === 'BLACK' || raw === 'SILVER') return raw;
+  const n = (cabinet.notes || '').toLowerCase();
+  if (n.includes('black rolling') || n.includes('matte black shutter')) return 'BLACK';
+  return 'SILVER';
+};
+
+export const withRollingShutterColor = (cabinet, rollingColor) => {
+  const valid = rollingColor === 'BLACK' ? 'BLACK' : 'SILVER';
+  return {
+    ...cabinet,
+    rollingColor: valid,
+    notes: replaceNoteTag(cabinet.notes, 'rollingColor', valid)
+  };
+};
+
+export const isRollingComboCabinet = (cabinet) =>
+  Boolean(
+    cabinet &&
+      isRollingShutterCabinet(cabinet) &&
+      (readNoteTag(cabinet.notes, 'rollingCombo') === '3_DRAWER' ||
+        (cabinet.notes || '').toLowerCase().includes('3 cane') ||
+        (cabinet.notes || '').toLowerCase().includes('3 mesh'))
+  );
+
 export const isOpenShelfCabinet = (cabinet) => {
   if (!cabinet) return false;
   if ((cabinet.shutterMaterial || '').toUpperCase() === 'OPEN_SHELF') return true;
@@ -1086,7 +1118,19 @@ export const PREDEFINED_CABINETS = [
       },
       {
         cabinetType: 'TALL',
-        name: 'Rolling Shutter Appliance Tall',
+        name: 'Rolling Shutter Appliance Tall (Silver)',
+        widthMm: 600,
+        depthMm: 600,
+        heightMm: 2100,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ROLLING_SHUTTER',
+        finishColor: '#f1ede4',
+        notes: 'Full-height appliance garage tower with satin silver tambour shutter [rollingColor:SILVER]'
+      },
+      {
+        cabinetType: 'TALL',
+        name: 'Rolling Shutter Appliance Tall (Black)',
         widthMm: 600,
         depthMm: 600,
         heightMm: 2100,
@@ -1094,7 +1138,31 @@ export const PREDEFINED_CABINETS = [
         carcassMaterial: 'BWR_PLYWOOD',
         shutterMaterial: 'ROLLING_SHUTTER',
         finishColor: '#1e293b',
-        notes: 'Full-height appliance garage tower with anodized rolling tambour shutter'
+        notes: 'Full-height appliance garage tower with matte black tambour shutter [rollingColor:BLACK]'
+      },
+      {
+        cabinetType: 'TALL',
+        name: 'Rolling Shutter + 3 Mesh Drawers (Silver)',
+        widthMm: 650,
+        depthMm: 600,
+        heightMm: 2100,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ROLLING_SHUTTER',
+        finishColor: '#fda4af',
+        notes: 'Upper silver tambour rolling shutter above 3 ventilated cane-mesh drawers [rollingColor:SILVER][rollingCombo:3_DRAWER]'
+      },
+      {
+        cabinetType: 'TALL',
+        name: 'Rolling Shutter + 3 Mesh Drawers (Black)',
+        widthMm: 650,
+        depthMm: 600,
+        heightMm: 2100,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ROLLING_SHUTTER',
+        finishColor: '#334155',
+        notes: 'Upper black tambour rolling shutter above 3 ventilated cane-mesh drawers [rollingColor:BLACK][rollingCombo:3_DRAWER]'
       }
     ]
   },
@@ -1118,12 +1186,44 @@ export const PREDEFINED_CABINETS = [
   },
   {
     category: 'Rolling Shutter Cabinets',
-    items: buildSpecialtyCatalogItems(
-      'Rolling Shutter',
-      'ROLLING_SHUTTER',
-      { base: '#1e293b', wall: '#334155', tall: '#0f172a' },
-      'with slatted anodized aluminum rolling tambour shutter & guide tracks'
-    )
+    items: [
+      {
+        cabinetType: 'TALL',
+        name: 'Rolling + 3 Mesh Drawers Tall (Silver)',
+        widthMm: 650,
+        depthMm: 600,
+        heightMm: 2100,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ROLLING_SHUTTER',
+        finishColor: '#fda4af',
+        notes: 'Upper satin silver tambour rolling shutter above 3 ventilated cane-mesh drawers [rollingColor:SILVER][rollingCombo:3_DRAWER]'
+      },
+      {
+        cabinetType: 'TALL',
+        name: 'Rolling + 3 Mesh Drawers Tall (Black)',
+        widthMm: 650,
+        depthMm: 600,
+        heightMm: 2100,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ROLLING_SHUTTER',
+        finishColor: '#334155',
+        notes: 'Upper matte black tambour rolling shutter above 3 ventilated cane-mesh drawers [rollingColor:BLACK][rollingCombo:3_DRAWER]'
+      },
+      ...buildSpecialtyCatalogItems(
+        'Rolling Shutter (Silver)',
+        'ROLLING_SHUTTER',
+        { base: '#f1ede4', wall: '#cbd5e1', tall: '#334155' },
+        'with brushed silver aluminum rolling tambour shutter & guide tracks [rollingColor:SILVER]'
+      ),
+      ...buildSpecialtyCatalogItems(
+        'Rolling Shutter (Black)',
+        'ROLLING_SHUTTER',
+        { base: '#1e293b', wall: '#334155', tall: '#0f172a' },
+        'with matte black anodized rolling tambour shutter & guide tracks [rollingColor:BLACK]'
+      )
+    ]
   }
 ];
 

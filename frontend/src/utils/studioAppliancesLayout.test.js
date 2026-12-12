@@ -18,7 +18,11 @@ import {
   getCabinetChimneyStyle,
   withCabinetChimneyStyle,
   getTallApplianceType,
-  withTallApplianceType
+  withTallApplianceType,
+  ROLLING_SHUTTER_COLORS,
+  getRollingShutterColor,
+  withRollingShutterColor,
+  isRollingComboCabinet
 } from './coordinates.js';
 
 console.log('Running Studio Appliances Non-Overlapping & Options Verification...');
@@ -239,5 +243,21 @@ assert.strictEqual(
   'Multi-Appliance tall houses Air Fryer inside its tower in AUTO mode'
 );
 console.log('✓ Normal tall pantry exclusion & dedicated Tall Appliance integration verified');
+
+// 6. Silver & Black Rolling Shutter Colors + Reference Combo Tall Unit
+assert.strictEqual(ROLLING_SHUTTER_COLORS.length, 2);
+let rollingCab = {
+  id: 301,
+  cabinetType: 'TALL',
+  shutterMaterial: 'ROLLING_SHUTTER',
+  notes: 'Tambour tall [rollingCombo:3_DRAWER]'
+};
+assert.strictEqual(getRollingShutterColor(rollingCab), 'SILVER');
+assert.strictEqual(isRollingComboCabinet(rollingCab), true);
+rollingCab = withRollingShutterColor(rollingCab, 'BLACK');
+assert.strictEqual(getRollingShutterColor(rollingCab), 'BLACK');
+rollingCab = withRollingShutterColor(rollingCab, 'SILVER');
+assert.strictEqual(getRollingShutterColor(rollingCab), 'SILVER');
+console.log('✓ Silver & Black rolling shutter color helpers & combo drawer tower verified');
 
 console.log('\nALL STUDIO APPLIANCE LAYOUT TESTS PASSED SUCCESSFULLY!');

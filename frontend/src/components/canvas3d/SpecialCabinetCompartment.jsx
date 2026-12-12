@@ -95,61 +95,116 @@ const WireBasketFace = ({ width, height, depth, yOffset, wireColor, frameColor }
   );
 };
 
-const RollingSlatFace = ({ width, height, depthZ }) => {
-  const valanceH = Math.min(0.065, height * 0.14);
-  const availH = Math.max(0.1, height - valanceH - 0.02);
-  const slatCount = Math.max(6, Math.min(30, Math.round(availH / 0.045)));
+const ROLLING_PALETTES = {
+  SILVER: {
+    frame: '#cbd5e1',
+    slatA: '#dde3ea',
+    slatB: '#c5cdd6',
+    backing: '#334155',
+    midSeam: '#94a3b8',
+    grip: '#e2e8f0',
+    gripGroove: '#475569',
+    badge: '#dc2626',
+    metalness: 0.82,
+    roughness: 0.24
+  },
+  BLACK: {
+    frame: '#18181b',
+    slatA: '#27272a',
+    slatB: '#18181b',
+    backing: '#020617',
+    midSeam: '#09090b',
+    grip: '#27272a',
+    gripGroove: '#09090b',
+    badge: '#94a3b8',
+    metalness: 0.76,
+    roughness: 0.28
+  }
+};
+
+const RollingSlatFace = ({ width, height, depthZ, rollingColor = 'SILVER' }) => {
+  const pal = ROLLING_PALETTES[rollingColor === 'BLACK' ? 'BLACK' : 'SILVER'];
+  const trackW = Math.min(0.028, width * 0.06);
+  const valanceH = Math.min(0.075, Math.max(0.036, height * 0.065));
+  const sillH = Math.min(0.024, height * 0.04);
+  const availH = Math.max(0.08, height - valanceH - sillH);
+  const slatCount = Math.max(8, Math.min(72, Math.round(availH / 0.017)));
   const pitch = availH / slatCount;
-  const slatH = pitch * 0.82;
-  const innerW = Math.max(0.04, width - 0.036);
+  const slatH = pitch * 0.78;
+  const innerW = Math.max(0.04, width - trackW * 2);
 
   return (
     <group position={[0, 0, depthZ]}>
-      {/* Dark Shadow Backing Recessed Behind Slats */}
-      <mesh position={[0, -valanceH / 2, -0.004]}>
-        <boxGeometry args={[innerW, availH + 0.01, 0.006]} />
-        <meshStandardMaterial color="#0f172a" roughness={0.85} />
+      {/* Dark Shadow Backing Recessed Behind Tight Tambour Slats */}
+      <mesh position={[0, -(valanceH - sillH) / 2, -0.004]}>
+        <boxGeometry args={[innerW, availH + 0.006, 0.006]} />
+        <meshStandardMaterial color={pal.backing} roughness={0.85} />
       </mesh>
 
-      {/* Left & Right Vertical Anodized Guide Channels */}
-      <mesh position={[-width / 2 + 0.01, 0, 0.002]} castShadow>
-        <boxGeometry args={[0.02, height, 0.018]} />
-        <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.25} />
+      {/* Left & Right Vertical Anodized Guide Channels (Reference Perimeter Frame) */}
+      <mesh position={[-width / 2 + trackW / 2, 0, 0.003]} castShadow>
+        <boxGeometry args={[trackW, height, 0.02]} />
+        <meshStandardMaterial color={pal.frame} metalness={pal.metalness} roughness={pal.roughness} />
       </mesh>
-      <mesh position={[width / 2 - 0.01, 0, 0.002]} castShadow>
-        <boxGeometry args={[0.02, height, 0.018]} />
-        <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.25} />
-      </mesh>
-
-      {/* Top Tambour Roller Cassette Hood */}
-      <mesh position={[0, height / 2 - valanceH / 2, 0.004]} castShadow>
-        <boxGeometry args={[width - 0.004, valanceH, 0.022]} />
-        <meshStandardMaterial color="#1e293b" metalness={0.75} roughness={0.28} />
+      <mesh position={[width / 2 - trackW / 2, 0, 0.003]} castShadow>
+        <boxGeometry args={[trackW, height, 0.02]} />
+        <meshStandardMaterial color={pal.frame} metalness={pal.metalness} roughness={pal.roughness} />
       </mesh>
 
-      {/* Horizontal Interlocking Aluminum Rolling Slats */}
+      {/* Inner Shadow Hairline Inside Side Tracks */}
+      <mesh position={[-width / 2 + trackW + 0.002, -(valanceH - sillH) / 2, 0.001]}>
+        <boxGeometry args={[0.004, availH, 0.012]} />
+        <meshStandardMaterial color={pal.backing} roughness={0.9} />
+      </mesh>
+      <mesh position={[width / 2 - trackW - 0.002, -(valanceH - sillH) / 2, 0.001]}>
+        <boxGeometry args={[0.004, availH, 0.012]} />
+        <meshStandardMaterial color={pal.backing} roughness={0.9} />
+      </mesh>
+
+      {/* Top Tambour Roller Cassette Header */}
+      <mesh position={[0, height / 2 - valanceH / 2, 0.005]} castShadow>
+        <boxGeometry args={[width - 0.002, valanceH, 0.024]} />
+        <meshStandardMaterial color={pal.frame} metalness={pal.metalness} roughness={pal.roughness} />
+      </mesh>
+      <mesh position={[0, height / 2 - valanceH, 0.006]}>
+        <boxGeometry args={[innerW, 0.004, 0.014]} />
+        <meshStandardMaterial color={pal.backing} roughness={0.8} />
+      </mesh>
+
+      {/* Fine Tightly-Spaced Horizontal Tambour Micro-Slats */}
       {Array.from({ length: slatCount }, (_, idx) => {
         const y = height / 2 - valanceH - (idx + 0.5) * pitch;
         return (
-          <mesh key={idx} position={[0, y, 0.002]} castShadow>
-            <boxGeometry args={[innerW, slatH, 0.01]} />
-            <meshStandardMaterial
-              color={idx % 2 === 0 ? '#cbd5e1' : '#94a3b8'}
-              metalness={0.75}
-              roughness={0.26}
+          <mesh key={idx} position={[0, y, 0.0015]} castShadow>
+            <boxGeometry args={[innerW - 0.004, slatH, 0.011]} />
+            <meshPhysicalMaterial
+              color={idx % 2 === 0 ? pal.slatA : pal.slatB}
+              metalness={pal.metalness}
+              roughness={pal.roughness}
+              clearcoat={0.25}
             />
           </mesh>
         );
       })}
 
-      {/* Bottom Anodized Shutter Grip Rail + Handle */}
-      <mesh position={[0, -height / 2 + 0.012, 0.006]} castShadow>
-        <boxGeometry args={[innerW, 0.022, 0.016]} />
-        <meshStandardMaterial color="#334155" metalness={0.85} roughness={0.2} />
+      {/* Reference Mid-Span Horizontal Stiffener Crease */}
+      <mesh position={[0, -(valanceH - sillH) / 2 + availH * 0.02, 0.008]}>
+        <boxGeometry args={[innerW - 0.004, 0.005, 0.004]} />
+        <meshStandardMaterial color={pal.midSeam} metalness={0.8} roughness={0.3} />
       </mesh>
-      <mesh position={[0, -height / 2 + 0.012, 0.018]}>
-        <boxGeometry args={[Math.min(0.18, innerW * 0.45), 0.01, 0.01]} />
-        <meshStandardMaterial color="#e2e8f0" metalness={0.9} roughness={0.15} />
+
+      {/* Bottom Anodized Shutter Grip Rail + Recessed Pull Slot + Corner Badge */}
+      <mesh position={[0, -height / 2 + sillH / 2, 0.005]} castShadow>
+        <boxGeometry args={[width - 0.002, sillH, 0.022]} />
+        <meshStandardMaterial color={pal.frame} metalness={pal.metalness} roughness={pal.roughness} />
+      </mesh>
+      <mesh position={[0, -height / 2 + sillH * 0.55, 0.017]}>
+        <boxGeometry args={[Math.min(0.22, innerW * 0.45), 0.007, 0.008]} />
+        <meshStandardMaterial color={pal.gripGroove} metalness={0.6} roughness={0.35} />
+      </mesh>
+      <mesh position={[width / 2 - trackW - 0.022, -height / 2 + sillH * 0.5, 0.017]}>
+        <boxGeometry args={[0.024, 0.008, 0.002]} />
+        <meshBasicMaterial color={pal.badge} />
       </mesh>
     </group>
   );
@@ -213,8 +268,89 @@ export const RollingShutterCompartment = ({
   depth,
   position = [0, 0, 0],
   carcassColor = '#334155',
+  rollingColor = 'SILVER',
+  hasComboDrawers = false,
   roughness = 0.35
 }) => {
+  if (hasComboDrawers && height >= 1.2) {
+    const gap = 0.006;
+    const upperH = height * 0.62 - gap / 2;
+    const lowerH = height * 0.38 - gap / 2;
+    const upperY = height / 2 - upperH / 2;
+    const lowerY = -height / 2 + lowerH / 2;
+    const drawerH = (lowerH - gap * 2) / 3;
+    const insetW = Math.max(0.12, width * 0.68);
+    const insetH = Math.max(0.04, drawerH * 0.32);
+
+    return (
+      <group position={position}>
+        {/* Upper Tambour Rolling Shutter Housing */}
+        <group position={[0, upperY, 0]}>
+          <OpenCarcassShell
+            width={width}
+            height={upperH}
+            depth={depth}
+            carcassColor={carcassColor}
+            interiorColor="#1e293b"
+            roughness={roughness}
+          />
+          <RollingSlatFace
+            width={width}
+            height={upperH}
+            depthZ={depth / 2 - 0.004}
+            rollingColor={rollingColor}
+          />
+        </group>
+
+        {/* Lower 3 Drawers with Woven Cane/Mesh Rectangular Windows (Reference Photo Look) */}
+        <group position={[0, lowerY, 0]}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[width, lowerH, depth]} />
+            <meshStandardMaterial color={carcassColor} roughness={roughness} metalness={0.08} />
+          </mesh>
+          {[0, 1, 2].map((idx) => {
+            const dy = lowerH / 2 - drawerH * (idx + 0.5) - gap * idx;
+            const dTopY = dy + drawerH / 2;
+            return (
+              <group key={idx}>
+                {/* Sleek Champagne/Metallic Top-Edge Drawer Pull Trim */}
+                <mesh position={[0, dTopY - 0.006, depth / 2 + 0.004]}>
+                  <boxGeometry args={[width - 0.004, 0.012, 0.01]} />
+                  <meshStandardMaterial
+                    color={rollingColor === 'BLACK' ? '#18181b' : '#b8a990'}
+                    metalness={0.82}
+                    roughness={0.25}
+                  />
+                </mesh>
+                {/* Recessed Dark Backing Behind Ventilated Cane/Mesh Window */}
+                <mesh position={[0, dy - 0.004, depth / 2 + 0.002]}>
+                  <boxGeometry args={[insetW, insetH, 0.006]} />
+                  <meshStandardMaterial color="#451a03" roughness={0.8} />
+                </mesh>
+                {/* Horizontal & Vertical Woven Mesh/Cane Slats */}
+                {[-0.25, 0, 0.25].map((hy, hi) => (
+                  <mesh key={`ch-${hi}`} position={[0, dy - 0.004 + insetH * hy, depth / 2 + 0.006]}>
+                    <boxGeometry args={[insetW - 0.006, 0.004, 0.004]} />
+                    <meshStandardMaterial color="#d4a373" roughness={0.5} />
+                  </mesh>
+                ))}
+                {Array.from({ length: 12 }, (_, ci) => {
+                  const cx = -insetW / 2 + ((ci + 0.5) * insetW) / 12;
+                  return (
+                    <mesh key={`cv-${ci}`} position={[cx, dy - 0.004, depth / 2 + 0.006]}>
+                      <boxGeometry args={[0.005, insetH - 0.004, 0.004]} />
+                      <meshStandardMaterial color="#c28e5c" roughness={0.55} />
+                    </mesh>
+                  );
+                })}
+              </group>
+            );
+          })}
+        </group>
+      </group>
+    );
+  }
+
   return (
     <group position={position}>
       <OpenCarcassShell
@@ -225,7 +361,12 @@ export const RollingShutterCompartment = ({
         interiorColor="#1e293b"
         roughness={roughness}
       />
-      <RollingSlatFace width={width} height={height} depthZ={depth / 2 - 0.004} />
+      <RollingSlatFace
+        width={width}
+        height={height}
+        depthZ={depth / 2 - 0.004}
+        rollingColor={rollingColor}
+      />
     </group>
   );
 };
@@ -323,6 +464,7 @@ export const SpecialCornerCompartment = ({
   position = [0, 0, 0],
   carcassColor = '#334155',
   interiorColor = '#f4f4df',
+  rollingColor = 'SILVER',
   roughness = 0.38
 }) => {
   const t = Math.min(0.018, wing * 0.08);
@@ -365,7 +507,7 @@ export const SpecialCornerCompartment = ({
       {/* Inner Corner Arm Front Faces */}
       <group position={[width / 2 - armExtW / 2, 0, -depth / 2 + wing - 0.004]}>
         {variant === 'ROLLING_SHUTTER' ? (
-          <RollingSlatFace width={armExtW} height={innerH} depthZ={0} />
+          <RollingSlatFace width={armExtW} height={innerH} depthZ={0} rollingColor={rollingColor} />
         ) : (
           <group position={[0, 0, -(wing - t) / 2]}>
             <WireBasketFace
@@ -390,7 +532,7 @@ export const SpecialCornerCompartment = ({
 
       <group position={[-width / 2 + wing - 0.004, 0, depth / 2 - armExtD / 2]} rotation={[0, Math.PI / 2, 0]}>
         {variant === 'ROLLING_SHUTTER' ? (
-          <RollingSlatFace width={armExtD} height={innerH} depthZ={0} />
+          <RollingSlatFace width={armExtD} height={innerH} depthZ={0} rollingColor={rollingColor} />
         ) : (
           <group position={[0, 0, -(wing - t) / 2]}>
             <WireBasketFace
@@ -435,6 +577,8 @@ export const SpecialtyCabinetBody = ({
   shelfDepthMm = null,
   drawerCount = 0,
   handleType = 'SLIM_HANDLE',
+  rollingColor = 'SILVER',
+  hasRollingComboDrawers = false,
   isWall = false,
   isTall = false,
   verticalLed = false,
@@ -466,6 +610,7 @@ export const SpecialtyCabinetBody = ({
         wing={wing}
         position={position}
         carcassColor={carcassColor}
+        rollingColor={rollingColor}
         roughness={roughness}
       />
     );
@@ -512,6 +657,8 @@ export const SpecialtyCabinetBody = ({
         depth={depth}
         position={position}
         carcassColor={carcassColor}
+        rollingColor={rollingColor}
+        hasComboDrawers={hasRollingComboDrawers}
         roughness={roughness}
       />
     );

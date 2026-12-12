@@ -17,6 +17,7 @@ import {
   isChimneyWallCabinet,
   getCabinetChimneyStyle,
   getTallApplianceType,
+  getRollingShutterColor,
   getCornerWingDepthMm
 } from '../../utils/coordinates';
 
@@ -169,7 +170,9 @@ export const CabinetItem = ({
     : isMesh
     ? 'MESH'
     : isRolling
-    ? 'ROLL'
+    ? getRollingShutterColor(cabinet) === 'BLACK'
+      ? 'ROLL-BLK'
+      : 'ROLL-SLV'
     : '';
   const frontDash = isOpenShelf ? [6, 4] : isMesh ? [4, 3] : isRolling ? [2, 2] : undefined;
 

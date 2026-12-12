@@ -4,6 +4,7 @@ import {
   CABINET_COLOR_PALETTE,
   CABINET_HANDLE_TYPES,
   TALL_APPLIANCE_TYPES,
+  ROLLING_SHUTTER_COLORS,
   isLightColor,
   isTallCabinetType,
   isGlassDoorCabinet,
@@ -19,7 +20,9 @@ import {
   getCabinetChimneyStyle,
   withCabinetChimneyStyle,
   getTallApplianceType,
-  withTallApplianceType
+  withTallApplianceType,
+  getRollingShutterColor,
+  withRollingShutterColor
 } from '../../utils/coordinates';
 
 export const CabinetInspectorPanel = ({
@@ -437,6 +440,43 @@ export const CabinetInspectorPanel = ({
                           className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono focus:border-brand-500 focus:outline-none"
                         />
                       </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+            {/* Rolling Shutter Finish Color (Silver vs Black) */}
+            {isRollingShutterCabinet(cabinet) &&
+              (() => {
+                const currentRolling = getRollingShutterColor(cabinet);
+                return (
+                  <div className="bg-slate-800/50 border border-slate-700/80 rounded-lg p-2.5 space-y-1.5">
+                    <span className="block text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
+                      Rolling Shutter Color
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {ROLLING_SHUTTER_COLORS.map((rc) => {
+                        const active = currentRolling === rc.id;
+                        return (
+                          <button
+                            key={rc.id}
+                            type="button"
+                            title={rc.desc}
+                            onClick={() => onUpdateCabinet(withRollingShutterColor(cabinet, rc.id))}
+                            className={`flex items-center justify-center space-x-1.5 px-2 py-1.5 rounded border text-[11px] font-medium transition ${
+                              active
+                                ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                                : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            <span
+                              className="w-3 h-3 rounded-full border border-white/30"
+                              style={{ backgroundColor: rc.hex }}
+                            />
+                            <span>{rc.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 );
