@@ -16,6 +16,7 @@ import {
   isOpenShelfCabinet,
   isChimneyWallCabinet,
   getCabinetChimneyStyle,
+  getTallApplianceType,
   getCornerWingDepthMm
 } from '../../utils/coordinates';
 
@@ -109,9 +110,22 @@ export const CabinetItem = ({
   const isRolling = isRollingShutterCabinet(cabinet);
   const isOpenShelf = isOpenShelfCabinet(cabinet);
   const isChimney = isChimneyWallCabinet(cabinet);
+  const tallApplianceType = getTallApplianceType(cabinet);
+  const tallAppTag =
+    tallApplianceType === 'FRIDGE'
+      ? 'FRIDGE'
+      : tallApplianceType === 'OVEN_MW'
+      ? 'OVEN/MW'
+      : tallApplianceType === 'MULTI_APPLIANCE'
+      ? 'OVEN+AF+MX'
+      : '';
   const wingDepthPx = isLCorner ? mmToPx(getCornerWingDepthMm(cabinet), scale) : depthPx;
   const frontAccentColor = isSelected
     ? '#22c55e'
+    : tallApplianceType === 'FRIDGE'
+    ? '#38bdf8'
+    : tallApplianceType !== 'NONE'
+    ? '#f59e0b'
     : isOpenShelf
     ? '#f59e0b'
     : isGlass
@@ -127,6 +141,10 @@ export const CabinetItem = ({
     ? '#ef4444' // Red if overlapping
     : isSelected
     ? '#22c55e' // Bright Green if selected
+    : tallApplianceType === 'FRIDGE'
+    ? '#38bdf8'
+    : tallApplianceType !== 'NONE'
+    ? '#f59e0b'
     : isOpenShelf
     ? '#d97706'
     : isGlass
@@ -142,6 +160,8 @@ export const CabinetItem = ({
     ? getCabinetChimneyStyle(cabinet) === 'T_SHAPE'
       ? 'CHIMNEY-T'
       : 'CHIMNEY-C'
+    : tallAppTag
+    ? tallAppTag
     : isOpenShelf
     ? 'OPEN'
     : isGlass

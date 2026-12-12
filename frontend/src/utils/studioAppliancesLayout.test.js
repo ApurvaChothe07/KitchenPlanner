@@ -16,7 +16,9 @@ import {
   withCabinetShelfConfig,
   isChimneyWallCabinet,
   getCabinetChimneyStyle,
-  withCabinetChimneyStyle
+  withCabinetChimneyStyle,
+  getTallApplianceType,
+  withTallApplianceType
 } from './coordinates.js';
 
 console.log('Running Studio Appliances Non-Overlapping & Options Verification...');
@@ -179,5 +181,63 @@ assert.strictEqual(
   'Existing chimney wall hood suppresses duplicate studio chimney'
 );
 console.log('✓ Open shelf tall unit, adjustable shelf sizes, 3 handle profiles, and wall chimney presets verified');
+
+// 5. Normal Tall Unit vs Explicit Tall Appliance Units (MUST NOT inject appliances into normal tall unit!)
+const normalTallWide = {
+  id: 201,
+  cabinetType: 'TALL',
+  posX: 0,
+  posY: 0,
+  posZ: 0,
+  widthMm: 900,
+  depthMm: 600,
+  heightMm: 2100,
+  notes: 'Normal tall pantry cabinet'
+};
+assert.strictEqual(getTallApplianceType(normalTallWide), 'NONE');
+
+const normalTallLayout = computeStudioApplianceLayout(
+  {
+    roomWidthMm: 4500,
+    roomLengthMm: 3600,
+    roomHeightMm: 2800,
+    cabinets: [normalTallWide]
+  },
+  DEFAULT_STUDIO_APPLIANCES,
+  true
+);
+assert.strictEqual(normalTallLayout.ovenTallCabId, null, 'Normal Tall pantry MUST NOT get assigned built-in oven');
+assert.ok(
+  normalTallLayout.placements.some((p) => p.type === 'fridge'),
+  'Normal wide Tall unit is NOT hijacked as built-in Fridge'
+);
+
+const explicitFridgeTall = withTallApplianceType({ ...normalTallWide, id: 202 }, 'FRIDGE');
+const explicitMultiTall = withTallApplianceType({ ...normalTallWide, id: 203, posX: 950, widthMm: 750 }, 'MULTI_APPLIANCE');
+assert.strictEqual(getTallApplianceType(explicitFridgeTall), 'FRIDGE');
+assert.strictEqual(getTallApplianceType(explicitMultiTall), 'MULTI_APPLIANCE');
+
+const explicitTallLayout = computeStudioApplianceLayout(
+  {
+    roomWidthMm: 4500,
+    roomLengthMm: 3600,
+    roomHeightMm: 2800,
+    cabinets: [explicitFridgeTall, explicitMultiTall]
+  },
+  DEFAULT_STUDIO_APPLIANCES,
+  true
+);
+assert.strictEqual(explicitTallLayout.ovenTallCabId, 203, 'Multi-Appliance tall handles built-in oven');
+assert.strictEqual(
+  explicitTallLayout.placements.some((p) => p.type === 'fridge'),
+  false,
+  'Explicit Fridge Tall unit avoids duplicate freestanding fridge'
+);
+assert.strictEqual(
+  explicitTallLayout.placements.some((p) => p.type === 'airFryer'),
+  false,
+  'Multi-Appliance tall houses Air Fryer inside its tower in AUTO mode'
+);
+console.log('✓ Normal tall pantry exclusion & dedicated Tall Appliance integration verified');
 
 console.log('\nALL STUDIO APPLIANCE LAYOUT TESTS PASSED SUCCESSFULLY!');

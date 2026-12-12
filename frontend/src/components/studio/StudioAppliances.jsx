@@ -295,6 +295,110 @@ export const BuiltInTallOvenModule = ({ width, height, depth, carcassColor, roug
 };
 
 /**
+ * 3D. Multi-Appliance Tall Tower (Built-in Oven + Open Backlit Niche with Air Fryer & Mixer)
+ */
+export const BuiltInTallMultiApplianceModule = ({
+  width = 0.75,
+  height = 2.0,
+  depth = 0.6,
+  carcassColor = '#1e293b',
+  roughness = 0.28
+}) => {
+  const ovenW = Math.max(0.42, width - 0.04);
+  const botH = height * 0.24;
+  const ovenSecH = height * 0.28;
+  const nicheH = height * 0.28;
+  const topH = height - botH - ovenSecH - nicheH;
+
+  const botY = -height / 2 + botH / 2;
+  const ovenY = -height / 2 + botH + ovenSecH / 2;
+  const nicheY = -height / 2 + botH + ovenSecH + nicheH / 2;
+  const topY = height / 2 - topH / 2;
+  const t = 0.018;
+  const nicheInnerW = Math.max(0.2, width - t * 2);
+
+  return (
+    <group>
+      {/* Lower Base Storage Section */}
+      <mesh position={[0, botY, 0]} castShadow receiveShadow>
+        <boxGeometry args={[width, botH - 0.004, depth]} />
+        <meshStandardMaterial color={carcassColor} roughness={roughness} metalness={0.08} />
+      </mesh>
+      {/* Lower-Mid Oven Housing */}
+      <mesh position={[0, ovenY, 0]} castShadow receiveShadow>
+        <boxGeometry args={[width, ovenSecH - 0.004, depth]} />
+        <meshStandardMaterial color={carcassColor} roughness={roughness} metalness={0.08} />
+      </mesh>
+      <group position={[0, ovenY, depth / 2 + 0.004]}>
+        <mesh>
+          <boxGeometry args={[ovenW, ovenSecH * 0.84, 0.018]} />
+          <meshStandardMaterial color="#09090b" metalness={0.75} roughness={0.2} />
+        </mesh>
+        <mesh position={[0, ovenSecH * 0.3, 0.01]}>
+          <boxGeometry args={[ovenW - 0.01, 0.06, 0.006]} />
+          <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
+        </mesh>
+        <mesh position={[0, -0.03, 0.011]}>
+          <boxGeometry args={[ovenW * 0.78, ovenSecH * 0.48, 0.004]} />
+          <meshStandardMaterial
+            color="#fb923c"
+            emissive="#ea580c"
+            emissiveIntensity={0.3}
+            transparent
+            opacity={0.42}
+            roughness={0.1}
+          />
+        </mesh>
+        <mesh position={[0, ovenSecH * 0.2, 0.022]}>
+          <boxGeometry args={[ovenW * 0.8, 0.012, 0.018]} />
+          <meshStandardMaterial color="#e2e8f0" metalness={0.9} roughness={0.15} />
+        </mesh>
+      </group>
+
+      {/* Open Illuminated Middle Appliance Niche (Air Fryer + Mixer) */}
+      <group position={[0, nicheY, 0]}>
+        <mesh position={[-width / 2 + t / 2, 0, 0]} castShadow receiveShadow>
+          <boxGeometry args={[t, nicheH, depth]} />
+          <meshStandardMaterial color={carcassColor} roughness={roughness} metalness={0.08} />
+        </mesh>
+        <mesh position={[width / 2 - t / 2, 0, 0]} castShadow receiveShadow>
+          <boxGeometry args={[t, nicheH, depth]} />
+          <meshStandardMaterial color={carcassColor} roughness={roughness} metalness={0.08} />
+        </mesh>
+        <mesh position={[0, -nicheH / 2 + t / 2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[nicheInnerW, t, depth]} />
+          <meshStandardMaterial color="#e2e8f0" roughness={0.2} metalness={0.05} />
+        </mesh>
+        <mesh position={[0, 0, -depth / 2 + t / 2]} receiveShadow>
+          <boxGeometry args={[nicheInnerW, nicheH, t]} />
+          <meshStandardMaterial color="#f1ede4" roughness={0.65} />
+        </mesh>
+        <mesh position={[0, nicheH / 2 - 0.012, -depth / 2 + 0.08]}>
+          <boxGeometry args={[nicheInnerW - 0.02, 0.006, 0.014]} />
+          <meshBasicMaterial color="#fef9c3" />
+        </mesh>
+        <pointLight
+          color="#fef08a"
+          intensity={0.5}
+          distance={1.2}
+          decay={2}
+          position={[0, nicheH * 0.3, 0.05]}
+        />
+        {/* Built-in Niche Countertop Appliances: Air Fryer (left) + Mixer (right) */}
+        <AirFryerAppliance position={[-nicheInnerW * 0.24, -nicheH / 2 + t, 0.02]} />
+        <MixerAppliance position={[nicheInnerW * 0.24, -nicheH / 2 + t, 0.02]} />
+      </group>
+
+      {/* Upper Storage Section */}
+      <mesh position={[0, topY, 0]} castShadow receiveShadow>
+        <boxGeometry args={[width, topH - 0.004, depth]} />
+        <meshStandardMaterial color={carcassColor} roughness={roughness} metalness={0.08} />
+      </mesh>
+    </group>
+  );
+};
+
+/**
  * 3C. Built-In Under-Counter Base Convection Oven
  */
 export const BuiltInUnderCounterOvenModule = ({

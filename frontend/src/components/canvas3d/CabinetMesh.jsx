@@ -4,7 +4,12 @@ import { useThree } from '@react-three/fiber';
 import { TransformControls } from '@react-three/drei';
 import { SpecialtyCabinetBody } from './SpecialCabinetCompartment';
 import { DoorHandles3D, DrawerHandles3D, CornerHandles3D } from './CabinetHandles3D';
-import { ChimneyAppliance } from '../studio/StudioAppliances';
+import {
+  ChimneyAppliance,
+  FridgeAppliance,
+  BuiltInTallOvenModule,
+  BuiltInTallMultiApplianceModule
+} from '../studio/StudioAppliances';
 import {
   to3DCoordinates,
   from3DCoordinates,
@@ -22,7 +27,8 @@ import {
   getCabinetHandleType,
   getCabinetShelfConfig,
   isChimneyWallCabinet,
-  getCabinetChimneyStyle
+  getCabinetChimneyStyle,
+  getTallApplianceType
 } from '../../utils/coordinates';
 
 export const CabinetMesh = ({
@@ -65,6 +71,7 @@ export const CabinetMesh = ({
   const isRollingShutter = isRollingShutterCabinet(cabinet);
   const isOpenShelf = isOpenShelfCabinet(cabinet);
   const isChimneyWall = isChimneyWallCabinet(cabinet);
+  const tallApplianceType = getTallApplianceType(cabinet);
   const handleType = getCabinetHandleType(cabinet);
   const shelfCfg = getCabinetShelfConfig(cabinet);
   const isSplitGlassTall =
@@ -423,52 +430,76 @@ export const CabinetMesh = ({
         {/* 4. TALL CABINET RENDERING (Floor to Ceiling Tower) */}
         {isTall && (
           <group castShadow receiveShadow>
-            <mesh position={[0, -heightM / 2 + plinthHeight / 2, -0.025]}>
-              <boxGeometry args={[widthM - 0.02, plinthHeight, depthM - 0.05]} />
-              <meshStandardMaterial color="#020617" roughness={0.9} />
-            </mesh>
-
-            {specialtyVariant ? (
-              <SpecialtyCabinetBody
-                variant={specialtyVariant}
-                width={widthM}
-                height={heightM - plinthHeight}
-                depth={depthM}
-                position={[0, plinthHeight / 2, 0]}
-                carcassColor={shutterColor}
-                hasDoubleDoor={hasDoubleDoor}
-                shelfCount={shelfCfg.shelfCount}
-                shelfThicknessMm={shelfCfg.shelfThicknessMm}
-                shelfDepthMm={shelfCfg.shelfDepthMm}
-                handleType={handleType}
-                isTall={true}
-                verticalLed={true}
-              />
+            {tallApplianceType === 'FRIDGE' ? (
+              <FridgeAppliance width={widthM} height={heightM} depth={depthM} />
             ) : (
               <>
-                <mesh position={[0, plinthHeight / 2, 0]}>
-                  <boxGeometry args={[widthM, heightM - plinthHeight, depthM]} />
-                  <meshStandardMaterial
-                    color={shutterColor}
-                    roughness={0.4}
-                    metalness={0.1}
+                <mesh position={[0, -heightM / 2 + plinthHeight / 2, -0.025]}>
+                  <boxGeometry args={[widthM - 0.02, plinthHeight, depthM - 0.05]} />
+                  <meshStandardMaterial color="#020617" roughness={0.9} />
+                </mesh>
+
+                {tallApplianceType === 'OVEN_MW' ? (
+                  <group position={[0, plinthHeight / 2, 0]}>
+                    <BuiltInTallOvenModule
+                      width={widthM}
+                      height={heightM - plinthHeight}
+                      depth={depthM}
+                      carcassColor={shutterColor}
+                    />
+                  </group>
+                ) : tallApplianceType === 'MULTI_APPLIANCE' ? (
+                  <group position={[0, plinthHeight / 2, 0]}>
+                    <BuiltInTallMultiApplianceModule
+                      width={widthM}
+                      height={heightM - plinthHeight}
+                      depth={depthM}
+                      carcassColor={shutterColor}
+                    />
+                  </group>
+                ) : specialtyVariant ? (
+                  <SpecialtyCabinetBody
+                    variant={specialtyVariant}
+                    width={widthM}
+                    height={heightM - plinthHeight}
+                    depth={depthM}
+                    position={[0, plinthHeight / 2, 0]}
+                    carcassColor={shutterColor}
+                    hasDoubleDoor={hasDoubleDoor}
+                    shelfCount={shelfCfg.shelfCount}
+                    shelfThicknessMm={shelfCfg.shelfThicknessMm}
+                    shelfDepthMm={shelfCfg.shelfDepthMm}
+                    handleType={handleType}
+                    isTall={true}
+                    verticalLed={true}
                   />
-                </mesh>
+                ) : (
+                  <>
+                    <mesh position={[0, plinthHeight / 2, 0]}>
+                      <boxGeometry args={[widthM, heightM - plinthHeight, depthM]} />
+                      <meshStandardMaterial
+                        color={shutterColor}
+                        roughness={0.4}
+                        metalness={0.1}
+                      />
+                    </mesh>
 
-                <mesh position={[0, 0, depthM / 2 + 0.001]}>
-                  <boxGeometry args={[widthM, 0.008, 0.002]} />
-                  <meshStandardMaterial color="#0f172a" />
-                </mesh>
+                    <mesh position={[0, 0, depthM / 2 + 0.001]}>
+                      <boxGeometry args={[widthM, 0.008, 0.002]} />
+                      <meshStandardMaterial color="#0f172a" />
+                    </mesh>
 
-                <DoorHandles3D
-                  handleType={handleType}
-                  doorCount={hasDoubleDoor ? 2 : 1}
-                  width={widthM}
-                  height={heightM - plinthHeight}
-                  doorZ={depthM / 2}
-                  centerY={plinthHeight / 2}
-                  isTall={true}
-                />
+                    <DoorHandles3D
+                      handleType={handleType}
+                      doorCount={hasDoubleDoor ? 2 : 1}
+                      width={widthM}
+                      height={heightM - plinthHeight}
+                      doorZ={depthM / 2}
+                      centerY={plinthHeight / 2}
+                      isTall={true}
+                    />
+                  </>
+                )}
               </>
             )}
           </group>

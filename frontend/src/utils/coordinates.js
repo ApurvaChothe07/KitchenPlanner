@@ -248,6 +248,46 @@ export const withCabinetChimneyStyle = (cabinet, chimneyStyle) => {
   };
 };
 
+export const TALL_APPLIANCE_TYPES = [
+  { id: 'NONE', label: 'None (Normal Tall Pantry)', desc: 'Standard pantry or showcase tall unit without built-in appliances' },
+  { id: 'OVEN_MW', label: 'Built-in Oven & Microwave', desc: 'Recessed microwave & convection oven stack inside tall unit' },
+  { id: 'FRIDGE', label: 'Double-Door Refrigerator', desc: 'Built-in French double-door refrigerator tall housing' },
+  { id: 'MULTI_APPLIANCE', label: 'Appliance Tower (Oven + Air Fryer + Mixer)', desc: 'Tall appliance unit with oven + backlit air fryer & mixer niche' }
+];
+
+export const getTallApplianceType = (cabinet) => {
+  if (!cabinet || !isTallCabinetType(cabinet.cabinetType)) return 'NONE';
+  if (
+    isOpenShelfCabinet(cabinet) ||
+    isGlassDoorCabinet(cabinet) ||
+    isMeshDrawerCabinet(cabinet) ||
+    isRollingShutterCabinet(cabinet) ||
+    isSplitGlassTallType(cabinet.cabinetType)
+  ) {
+    return 'NONE';
+  }
+  const raw = (cabinet.tallApplianceType || readNoteTag(cabinet.notes, 'tallAppliance') || '').toUpperCase();
+  if (['NONE', 'OVEN_MW', 'FRIDGE', 'MULTI_APPLIANCE'].includes(raw)) {
+    return raw;
+  }
+  const n = (cabinet.notes || '').toLowerCase();
+  if (n.includes('fridge') || n.includes('refrigerator')) return 'FRIDGE';
+  if (n.includes('oven') || n.includes('microwave')) return 'OVEN_MW';
+  if (n.includes('air fryer') || n.includes('appliance tower')) return 'MULTI_APPLIANCE';
+  return 'NONE';
+};
+
+export const withTallApplianceType = (cabinet, tallApplianceType) => {
+  const valid = ['NONE', 'OVEN_MW', 'FRIDGE', 'MULTI_APPLIANCE'].includes(tallApplianceType)
+    ? tallApplianceType
+    : 'NONE';
+  return {
+    ...cabinet,
+    tallApplianceType: valid,
+    notes: replaceNoteTag(cabinet.notes, 'tallAppliance', valid)
+  };
+};
+
 export const getCornerWingDepthMm = (cabinet) => {
   const minDim = Math.min(cabinet.widthMm || 900, cabinet.depthMm || 900);
   if (cabinet.cabinetType === 'WALL_CORNER') {
@@ -938,7 +978,7 @@ export const PREDEFINED_CABINETS = [
       },
       {
         cabinetType: 'TALL',
-        name: 'Built-in Oven Tall Unit',
+        name: 'Built-in Oven & Microwave Tall Unit',
         widthMm: 600,
         depthMm: 600,
         heightMm: 2100,
@@ -946,7 +986,31 @@ export const PREDEFINED_CABINETS = [
         carcassMaterial: 'BWR_PLYWOOD',
         shutterMaterial: 'ACRYLIC',
         finishColor: '#1e293b',
-        notes: 'Mid-height appliance niche for built-in microwave and oven'
+        notes: 'Mid-height appliance housing for built-in microwave and convection oven [tallAppliance:OVEN_MW]'
+      },
+      {
+        cabinetType: 'TALL',
+        name: 'Double-Door Refrigerator Tall Unit',
+        widthMm: 900,
+        depthMm: 650,
+        heightMm: 2100,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#475569',
+        notes: 'Built-in French double-door refrigerator tall appliance housing [tallAppliance:FRIDGE]'
+      },
+      {
+        cabinetType: 'TALL',
+        name: 'Appliance Tower (Oven + Air Fryer + Mixer)',
+        widthMm: 750,
+        depthMm: 600,
+        heightMm: 2100,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: '#1e293b',
+        notes: 'Multi-appliance tall tower with built-in oven and backlit niche for air fryer & mixer [tallAppliance:MULTI_APPLIANCE]'
       },
       {
         cabinetType: 'TALL',

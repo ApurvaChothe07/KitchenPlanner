@@ -3,10 +3,13 @@ import { Sliders, Trash2, RotateCw, AlertTriangle, Layers, Copy, Palette, Check 
 import {
   CABINET_COLOR_PALETTE,
   CABINET_HANDLE_TYPES,
+  TALL_APPLIANCE_TYPES,
   isLightColor,
   isTallCabinetType,
   isGlassDoorCabinet,
+  isMeshDrawerCabinet,
   isRollingShutterCabinet,
+  isSplitGlassTallType,
   isOpenShelfCabinet,
   getCabinetHandleType,
   withCabinetHandleType,
@@ -14,7 +17,9 @@ import {
   withCabinetShelfConfig,
   isChimneyWallCabinet,
   getCabinetChimneyStyle,
-  withCabinetChimneyStyle
+  withCabinetChimneyStyle,
+  getTallApplianceType,
+  withTallApplianceType
 } from '../../utils/coordinates';
 
 export const CabinetInspectorPanel = ({
@@ -338,6 +343,33 @@ export const CabinetInspectorPanel = ({
                 />
               </label>
             )}
+
+            {/* Tall Unit Built-In Appliance Option (None for normal tall unit!) */}
+            {isTallCabinetType(cabinet.cabinetType) &&
+              !isOpenShelfCabinet(cabinet) &&
+              !isGlassDoorCabinet(cabinet) &&
+              !isMeshDrawerCabinet(cabinet) &&
+              !isRollingShutterCabinet(cabinet) &&
+              !isSplitGlassTallType(cabinet.cabinetType) && (
+                <div className="bg-slate-800/50 border border-slate-700/80 rounded-lg p-2.5 space-y-1.5">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-cyan-300">
+                    Tall Unit Appliances
+                  </label>
+                  <select
+                    value={getTallApplianceType(cabinet)}
+                    onChange={(e) =>
+                      onUpdateCabinet(withTallApplianceType(cabinet, e.target.value))
+                    }
+                    className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-100 text-xs focus:border-brand-500 focus:outline-none"
+                  >
+                    {TALL_APPLIANCE_TYPES.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
             {/* Adjustable Shelf Count & Size (Open / Glass / Tall Units) */}
             {(isOpenShelfCabinet(cabinet) ||

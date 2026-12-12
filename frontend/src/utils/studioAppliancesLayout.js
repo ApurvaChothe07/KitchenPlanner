@@ -10,7 +10,8 @@ import {
   isRollingShutterCabinet,
   isOpenShelfCabinet,
   isChimneyWallCabinet,
-  isSplitGlassTallType
+  isSplitGlassTallType,
+  getTallApplianceType
 } from './coordinates.js';
 
 export const DEFAULT_STUDIO_APPLIANCES = {
@@ -124,42 +125,11 @@ export const computeStudioApplianceLayout = (
   const roomLm = roomLengthMm / 1000;
   const cabinets = design.cabinets || [];
 
-  const existingFridgeTall = cabinets.find((c) => {
-    if (c.cabinetType !== 'TALL') return false;
-    const n = (c.notes || '').toLowerCase();
-    return (
-      !isGlassDoorCabinet(c) &&
-      !isMeshDrawerCabinet(c) &&
-      !isRollingShutterCabinet(c) &&
-      !isOpenShelfCabinet(c) &&
-      !isSplitGlassTallType(c.cabinetType) &&
-      (n.includes('fridge') || n.includes('refrigerator') || (c.widthMm || 0) >= 850)
-    );
-  });
-
-  const existingOvenTall =
-    cabinets.find((c) => {
-      if (c.cabinetType !== 'TALL' || c.id === existingFridgeTall?.id) return false;
-      if (
-        isGlassDoorCabinet(c) ||
-        isMeshDrawerCabinet(c) ||
-        isRollingShutterCabinet(c) ||
-        isOpenShelfCabinet(c)
-      ) {
-        return false;
-      }
-      const n = (c.notes || '').toLowerCase();
-      return n.includes('oven') || n.includes('microwave');
-    }) ||
-    cabinets.find(
-      (c) =>
-        c.cabinetType === 'TALL' &&
-        c.id !== existingFridgeTall?.id &&
-        !isGlassDoorCabinet(c) &&
-        !isMeshDrawerCabinet(c) &&
-        !isRollingShutterCabinet(c) &&
-        !isOpenShelfCabinet(c)
-    );
+  const existingFridgeTall = cabinets.find((c) => getTallApplianceType(c) === 'FRIDGE');
+  const existingOvenTall = cabinets.find((c) => getTallApplianceType(c) === 'OVEN_MW');
+  const existingMultiApplianceTall = cabinets.find(
+    (c) => getTallApplianceType(c) === 'MULTI_APPLIANCE'
+  );
 
   const hobBase = cabinets.find((c) => c.cabinetType === 'HOB_BASE');
   const existingChimneyWall = cabinets.find((c) => isChimneyWallCabinet(c));
@@ -496,9 +466,11 @@ export const computeStudioApplianceLayout = (
   if (activeAppliances.oven) {
     const ovenPref = opts.ovenPlacement || 'AUTO';
 
-    if (ovenPref === 'TALL_BUILTIN' || (ovenPref === 'AUTO' && existingOvenTall)) {
+    if (ovenPref === 'TALL_BUILTIN' || (ovenPref === 'AUTO' && (existingOvenTall || existingMultiApplianceTall))) {
       if (existingOvenTall) {
         ovenTallCabId = existingOvenTall.id;
+      } else if (existingMultiApplianceTall) {
+        ovenTallCabId = existingMultiApplianceTall.id;
       } else {
         const tallSlot = findOpenFloorBayMm(650, 600, 2100);
         if (tallSlot) {
@@ -767,7 +739,10 @@ export const computeStudioApplianceLayout = (
   // ------------------------------------------------------------------
   // 7. AIR FRYER (Independent Placement Control + Strict Non-Overlap)
   // ------------------------------------------------------------------
-  if (activeAppliances.airFryer) {
+  // Skip standalone countertop Air Fryer only if user explicitly placed a MULTI_APPLIANCE tall tower in AUTO mode
+  const multiHandlesAirFryer =
+    Boolean(existingMultiApplianceTall) && (!opts.airFryerPlacement || opts.airFryerPlacement === 'AUTO');
+  if (activeAppliances.airFryer && !multiHandlesAirFryer) {
     const afPref = opts.airFryerPlacement || 'AUTO';
     let chosenSlot = null;
 
@@ -817,7 +792,7 @@ export const computeStudioApplianceLayout = (
   // ------------------------------------------------------------------
   // 8. MIXER
   // ------------------------------------------------------------------
-  if (activeAppliances.mixer) {
+  if (activeAppliances.mixer && !existingMultiApplianceTall) {
     let validMixerSlots = counterSlots.filter((s) => canFitOnCounterSlot(s, 'mixer'));
     if (validMixerSlots.length === 0) {
       validMixerSlots = spawnCounterConsoleAndSlots(600, 'mixer').filter((s) =>

@@ -13,14 +13,17 @@ import { to3DCoordinates, getCornerWingDepthMm,
   getCabinetHandleType,
   getCabinetShelfConfig,
   isChimneyWallCabinet,
-  getCabinetChimneyStyle
+  getCabinetChimneyStyle,
+  getTallApplianceType
 } from '../../utils/coordinates';
 import { SpecialtyCabinetBody } from '../canvas3d/SpecialCabinetCompartment';
 import { DoorHandles3D, DrawerHandles3D, CornerHandles3D } from '../canvas3d/CabinetHandles3D';
 import {
   StoveAppliance,
   ChimneyAppliance,
+  FridgeAppliance,
   BuiltInTallOvenModule,
+  BuiltInTallMultiApplianceModule,
   BuiltInUnderCounterOvenModule,
   DishwasherAppliance
 } from './StudioAppliances';
@@ -130,24 +133,16 @@ export const RealisticCabinet3D = ({
   const isGlassShutter = isGlassDoorCabinet(cabinet);
   const isOpenShelf = isOpenShelfCabinet(cabinet);
   const isChimneyWall = isChimneyWallCabinet(cabinet);
+  const tallApplianceType = getTallApplianceType(cabinet);
   const shelfCfg = getCabinetShelfConfig(cabinet);
   const handleType =
     globalHandleOverride && globalHandleOverride !== 'CUSTOM'
       ? globalHandleOverride
       : getCabinetHandleType(cabinet);
 
-  // Check if this tall unit is configured as a refrigerator
+  // Only render a built-in Refrigerator inside a Tall cabinet when explicitly configured (NEVER convert normal Tall units!)
   const isRefrigerator =
-    cabinet.cabinetType === 'TALL' &&
-    includeAppliances &&
-    isFridgeEnabled &&
-    !isGlassShutter &&
-    !isMeshDrawer &&
-    !isRollingShutter &&
-    !isOpenShelf &&
-    (cabinet.notes?.toLowerCase().includes('fridge') ||
-      cabinet.notes?.toLowerCase().includes('refrigerator') ||
-      widthM >= 0.85);
+    tallApplianceType === 'FRIDGE' && includeAppliances && isFridgeEnabled;
 
   const isGlassDisplay =
     !isRefrigerator &&
@@ -452,55 +447,10 @@ export const RealisticCabinet3D = ({
       {isTall && (
         <group castShadow receiveShadow>
           {isRefrigerator ? (
-            /* DOUBLE-DOOR FRENCH REFRIGERATOR (As in Reference Photo 1 & 2) */
-            <group>
-              {/* Plinth */}
-              <mesh position={[0, -heightM / 2 + 0.03, -0.02]}>
-                <boxGeometry args={[widthM - 0.02, 0.06, depthM - 0.04]} />
-                <meshStandardMaterial color="#09090b" roughness={0.9} />
-              </mesh>
-
-              {/* Stainless Steel Refrigerator Body */}
-              <mesh position={[0, 0.03, 0]} castShadow receiveShadow>
-                <boxGeometry args={[widthM, heightM - 0.06, depthM]} />
-                <meshPhysicalMaterial
-                  color="#cbd5e1"
-                  metalness={0.88}
-                  roughness={0.18}
-                  clearcoat={0.3}
-                />
-              </mesh>
-
-              {/* French Door Center Seam Divider */}
-              <mesh position={[0, 0.03, depthM / 2 + 0.002]}>
-                <boxGeometry args={[0.008, heightM - 0.08, 0.006]} />
-                <meshStandardMaterial color="#0f172a" />
-              </mesh>
-
-              {/* Left Door Long Vertical Handle */}
-              <mesh position={[-0.04, 0.1, depthM / 2 + 0.025]}>
-                <cylinderGeometry args={[0.012, 0.012, heightM * 0.5, 16]} />
-                <meshStandardMaterial color="#09090b" roughness={0.3} metalness={0.9} />
-              </mesh>
-
-              {/* Right Door Long Vertical Handle */}
-              <mesh position={[0.04, 0.1, depthM / 2 + 0.025]}>
-                <cylinderGeometry args={[0.012, 0.012, heightM * 0.5, 16]} />
-                <meshStandardMaterial color="#09090b" roughness={0.3} metalness={0.9} />
-              </mesh>
-
-              {/* In-Door Water / Ice Dispenser Unit (Left Door) */}
-              <mesh position={[-widthM * 0.25, 0.12, depthM / 2 + 0.004]}>
-                <boxGeometry args={[0.18, 0.32, 0.012]} />
-                <meshStandardMaterial color="#020617" roughness={0.2} metalness={0.5} />
-              </mesh>
-              <mesh position={[-widthM * 0.25, 0.12, depthM / 2 + 0.012]}>
-                <boxGeometry args={[0.12, 0.22, 0.01]} />
-                <meshStandardMaterial color="#1e293b" roughness={0.4} />
-              </mesh>
-            </group>
+            /* DOUBLE-DOOR FRENCH REFRIGERATOR (Only when Tall Appliance = FRIDGE) */
+            <FridgeAppliance width={widthM} height={heightM} depth={depthM} />
           ) : specialtyVariant ? (
-            /* SPECIALTY TALL SHOWCASE (Transparent Glass / Pull-Out Mesh Drawers / Rolling Shutter) */
+            /* SPECIALTY TALL SHOWCASE (Open Shelf / Transparent Glass / Pull-Out Mesh Drawers / Rolling Shutter) */
             <group>
               <mesh position={[0, -heightM / 2 + plinthHeight / 2, -0.02]}>
                 <boxGeometry args={[widthM - 0.02, plinthHeight, depthM - 0.04]} />
@@ -525,8 +475,25 @@ export const RealisticCabinet3D = ({
                 roughness={physicalProps.roughness}
               />
             </group>
-          ) : (isBuiltInOvenAssigned || cabinet.notes?.toLowerCase().includes('oven') || cabinet.notes?.toLowerCase().includes('microwave')) && includeAppliances ? (
-            /* TALL BUILT-IN OVEN & MICROWAVE TOWER */
+          ) : tallApplianceType === 'MULTI_APPLIANCE' && includeAppliances ? (
+            /* TALL MULTI-APPLIANCE TOWER (Built-in Oven + Air Fryer & Mixer Niche) */
+            <group>
+              <mesh position={[0, -heightM / 2 + plinthHeight / 2, -0.025]}>
+                <boxGeometry args={[widthM - 0.02, plinthHeight, depthM - 0.05]} />
+                <meshStandardMaterial color="#020617" roughness={0.9} />
+              </mesh>
+              <group position={[0, plinthHeight / 2, 0]}>
+                <BuiltInTallMultiApplianceModule
+                  width={widthM - 0.004}
+                  height={heightM - plinthHeight}
+                  depth={depthM}
+                  carcassColor={shutterColor}
+                  roughness={physicalProps.roughness}
+                />
+              </group>
+            </group>
+          ) : (tallApplianceType === 'OVEN_MW' || isBuiltInOvenAssigned) && includeAppliances ? (
+            /* TALL BUILT-IN OVEN & MICROWAVE TOWER (Only when Tall Appliance = OVEN_MW) */
             <group>
               <mesh position={[0, -heightM / 2 + plinthHeight / 2, -0.025]}>
                 <boxGeometry args={[widthM - 0.02, plinthHeight, depthM - 0.05]} />

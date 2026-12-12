@@ -66,6 +66,21 @@ export const CabinetCatalogPanel = ({ onAddCabinet }) => {
                       NO DOOR
                     </span>
                   )}
+                  {item.notes?.includes('[tallAppliance:FRIDGE]') && (
+                    <span className="text-[9px] bg-cyan-950/80 text-cyan-300 px-1.5 py-0.5 rounded border border-cyan-500/50 font-medium">
+                      FRIDGE
+                    </span>
+                  )}
+                  {item.notes?.includes('[tallAppliance:OVEN_MW]') && (
+                    <span className="text-[9px] bg-orange-950/80 text-orange-300 px-1.5 py-0.5 rounded border border-orange-500/50 font-medium">
+                      OVEN+MW
+                    </span>
+                  )}
+                  {item.notes?.includes('[tallAppliance:MULTI_APPLIANCE]') && (
+                    <span className="text-[9px] bg-amber-950/80 text-amber-300 px-1.5 py-0.5 rounded border border-amber-500/50 font-medium">
+                      APPLIANCES
+                    </span>
+                  )}
                   {item.notes?.toLowerCase().includes('chimney') && (
                     <span className="text-[9px] bg-indigo-950/80 text-indigo-300 px-1.5 py-0.5 rounded border border-indigo-500/50 font-medium">
                       CHIMNEY

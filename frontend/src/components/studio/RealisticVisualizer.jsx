@@ -30,17 +30,23 @@ import {
 import {
   CABINET_COLOR_PALETTE,
   CABINET_HANDLE_TYPES,
+  TALL_APPLIANCE_TYPES,
   isLightColor,
   isBaseCabinetType,
   isWallElevatedType,
   isTallCabinetType,
   isOpenShelfCabinet,
+  isGlassDoorCabinet,
+  isMeshDrawerCabinet,
+  isRollingShutterCabinet,
+  isSplitGlassTallType,
   getCabinetHandleType,
   withCabinetHandleType,
   getCabinetShelfConfig,
   withCabinetShelfConfig,
-  isRollingShutterCabinet,
-  isChimneyWallCabinet
+  isChimneyWallCabinet,
+  getTallApplianceType,
+  withTallApplianceType
 } from '../../utils/coordinates';
 
 // Clean neutral empty room template for instant preview before uploading custom photo
@@ -680,6 +686,32 @@ export const RealisticVisualizer = ({
                         />
                       </label>
                     )}
+
+                    {isTallCabinetType(selectedCabinet.cabinetType) &&
+                      !isOpenShelfCabinet(selectedCabinet) &&
+                      !isGlassDoorCabinet(selectedCabinet) &&
+                      !isMeshDrawerCabinet(selectedCabinet) &&
+                      !isRollingShutterCabinet(selectedCabinet) &&
+                      !isSplitGlassTallType(selectedCabinet.cabinetType) && (
+                        <div>
+                          <label className="block text-[9px] text-cyan-300 font-semibold mb-0.5">
+                            Tall Built-in Appliances
+                          </label>
+                          <select
+                            value={getTallApplianceType(selectedCabinet)}
+                            onChange={(e) =>
+                              onUpdateCabinet(withTallApplianceType(selectedCabinet, e.target.value))
+                            }
+                            className="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] text-slate-100"
+                          >
+                            {TALL_APPLIANCE_TYPES.map((opt) => (
+                              <option key={opt.id} value={opt.id}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
 
                     {(isOpenShelfCabinet(selectedCabinet) || isTallCabinetType(selectedCabinet.cabinetType)) &&
                       !isChimneyWallCabinet(selectedCabinet) &&
