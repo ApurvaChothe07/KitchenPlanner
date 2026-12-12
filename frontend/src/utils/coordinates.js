@@ -96,23 +96,28 @@ export const getCabinetDoorCount = (cabinet) => {
   return isDoubleDoorCabinet(cabinet) ? 2 : 1;
 };
 
+const EXPLICIT_SPECIALTY_MATERIALS = ['GLASS', 'MESH_DRAWER', 'ROLLING_SHUTTER', 'OPEN_SHELF'];
+
 export const isGlassDoorCabinet = (cabinet) => {
   if (!cabinet) return false;
-  if ((cabinet.shutterMaterial || '').toUpperCase() === 'GLASS') return true;
+  const mat = (cabinet.shutterMaterial || '').toUpperCase();
+  if (EXPLICIT_SPECIALTY_MATERIALS.includes(mat)) return mat === 'GLASS';
   const notes = (cabinet.notes || '').toLowerCase();
   return notes.includes('glass door') || notes.includes('fluted glass');
 };
 
 export const isMeshDrawerCabinet = (cabinet) => {
   if (!cabinet) return false;
-  if ((cabinet.shutterMaterial || '').toUpperCase() === 'MESH_DRAWER') return true;
+  const mat = (cabinet.shutterMaterial || '').toUpperCase();
+  if (EXPLICIT_SPECIALTY_MATERIALS.includes(mat)) return mat === 'MESH_DRAWER';
   const notes = (cabinet.notes || '').toLowerCase();
   return notes.includes('mesh drawer') || notes.includes('wire mesh');
 };
 
 export const isRollingShutterCabinet = (cabinet) => {
   if (!cabinet) return false;
-  if ((cabinet.shutterMaterial || '').toUpperCase() === 'ROLLING_SHUTTER') return true;
+  const mat = (cabinet.shutterMaterial || '').toUpperCase();
+  if (EXPLICIT_SPECIALTY_MATERIALS.includes(mat)) return mat === 'ROLLING_SHUTTER';
   const notes = (cabinet.notes || '').toLowerCase();
   return notes.includes('rolling shutter') || notes.includes('tambour shutter');
 };

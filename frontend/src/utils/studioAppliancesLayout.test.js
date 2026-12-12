@@ -22,7 +22,9 @@ import {
   ROLLING_SHUTTER_COLORS,
   getRollingShutterColor,
   withRollingShutterColor,
-  isRollingComboCabinet
+  isRollingComboCabinet,
+  isRollingShutterCabinet,
+  isMeshDrawerCabinet
 } from './coordinates.js';
 
 console.log('Running Studio Appliances Non-Overlapping & Options Verification...');
@@ -250,8 +252,10 @@ let rollingCab = {
   id: 301,
   cabinetType: 'TALL',
   shutterMaterial: 'ROLLING_SHUTTER',
-  notes: 'Tambour tall [rollingCombo:3_DRAWER]'
+  notes: 'Upper silver tambour rolling shutter above 3 ventilated cane-mesh drawers [rollingCombo:3_DRAWER]'
 };
+assert.strictEqual(isRollingShutterCabinet(rollingCab), true);
+assert.strictEqual(isMeshDrawerCabinet(rollingCab), false, 'ROLLING_SHUTTER material must not be misclassified as MESH_DRAWER');
 assert.strictEqual(getRollingShutterColor(rollingCab), 'SILVER');
 assert.strictEqual(isRollingComboCabinet(rollingCab), true);
 rollingCab = withRollingShutterColor(rollingCab, 'BLACK');

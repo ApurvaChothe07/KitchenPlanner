@@ -97,16 +97,16 @@ const WireBasketFace = ({ width, height, depth, yOffset, wireColor, frameColor }
 
 const ROLLING_PALETTES = {
   SILVER: {
-    frame: '#cbd5e1',
-    slatA: '#dde3ea',
-    slatB: '#c5cdd6',
-    backing: '#334155',
+    frame: '#e2e8f0',
+    slatA: '#eef2f6',
+    slatB: '#d5dde6',
+    backing: '#64748b',
     midSeam: '#94a3b8',
-    grip: '#e2e8f0',
+    grip: '#f1f5f9',
     gripGroove: '#475569',
     badge: '#dc2626',
-    metalness: 0.82,
-    roughness: 0.24
+    metalness: 0.42,
+    roughness: 0.32
   },
   BLACK: {
     frame: '#18181b',
@@ -116,9 +116,9 @@ const ROLLING_PALETTES = {
     midSeam: '#09090b',
     grip: '#27272a',
     gripGroove: '#09090b',
-    badge: '#94a3b8',
-    metalness: 0.76,
-    roughness: 0.28
+    badge: '#cbd5e1',
+    metalness: 0.45,
+    roughness: 0.34
   }
 };
 
