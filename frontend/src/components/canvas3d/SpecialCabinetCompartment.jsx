@@ -231,6 +231,87 @@ export const RollingShutterCompartment = ({
 };
 
 /**
+ * 3D Open Doorless Shelving Compartment with Adjustable Shelf Count, Thickness & Depth
+ */
+export const OpenShelfCompartment = ({
+  width,
+  height,
+  depth,
+  position = [0, 0, 0],
+  carcassColor = '#d4a373',
+  interiorColor = '#f1ede4',
+  shelfCount = 4,
+  shelfThicknessMm = 20,
+  shelfDepthMm = null,
+  verticalLed = false,
+  enablePointLight = false,
+  realistic = false,
+  roughness = 0.38
+}) => {
+  const t = Math.min(0.02, width * 0.06, depth * 0.06);
+  const innerW = Math.max(0.05, width - t * 2);
+  const innerH = Math.max(0.05, height - t * 2);
+  const count = Math.max(1, shelfCount || 4);
+  const shelfThickM = Math.max(0.01, Math.min(0.06, (shelfThicknessMm || 20) / 1000));
+  const maxShelfD = Math.max(0.06, depth - t - 0.01);
+  const shelfDepthM = shelfDepthMm
+    ? Math.max(0.06, Math.min(maxShelfD, shelfDepthMm / 1000))
+    : maxShelfD;
+  const shelfCenterZ = -depth / 2 + t + shelfDepthM / 2;
+
+  return (
+    <group position={position}>
+      <OpenCarcassShell
+        width={width}
+        height={height}
+        depth={depth}
+        carcassColor={carcassColor}
+        interiorColor={interiorColor}
+        roughness={roughness}
+      />
+
+      {Array.from({ length: count }, (_, i) => {
+        const shelfY = -height / 2 + t + (innerH * (i + 1)) / (count + 1);
+        return (
+          <group key={i} position={[0, shelfY, shelfCenterZ]}>
+            <mesh castShadow receiveShadow>
+              <boxGeometry args={[innerW - 0.002, shelfThickM, shelfDepthM]} />
+              <meshStandardMaterial color={carcassColor} roughness={roughness} metalness={0.08} />
+            </mesh>
+            {/* Front beveled edge trim */}
+            <mesh position={[0, 0, shelfDepthM / 2 + 0.001]}>
+              <boxGeometry args={[innerW - 0.002, shelfThickM, 0.003]} />
+              <meshStandardMaterial color="#1e293b" roughness={0.4} metalness={0.25} />
+            </mesh>
+          </group>
+        );
+      })}
+
+      {/* Warm Overhead LED Accent Bar */}
+      <mesh position={[0, height / 2 - t - 0.004, -depth / 2 + t + 0.035]}>
+        <boxGeometry args={[Math.max(0.04, innerW - 0.02), 0.005, 0.012]} />
+        <meshBasicMaterial color="#fef9c3" />
+      </mesh>
+      {verticalLed && (
+        <mesh position={[width / 2 - t - 0.02, 0, -depth / 2 + t + 0.006]}>
+          <boxGeometry args={[0.007, Math.max(0.05, innerH - 0.02), 0.006]} />
+          <meshBasicMaterial color="#fefce8" />
+        </mesh>
+      )}
+      {enablePointLight && (
+        <pointLight
+          color="#fef08a"
+          intensity={realistic ? 0.5 : 0.3}
+          distance={1.6}
+          decay={2}
+          position={[0, height * 0.25, 0]}
+        />
+      )}
+    </group>
+  );
+};
+
+/**
  * Shared 3D L-Corner Mesh Drawer or Rolling Shutter Compartment
  */
 export const SpecialCornerCompartment = ({
@@ -350,7 +431,12 @@ export const SpecialtyCabinetBody = ({
   hasDoubleDoor = false,
   doorCount = 0,
   shelfCount = 1,
+  shelfThicknessMm = 20,
+  shelfDepthMm = null,
   drawerCount = 0,
+  handleType = 'SLIM_HANDLE',
+  isWall = false,
+  isTall = false,
   verticalLed = false,
   enablePointLight = false,
   realistic = false,
@@ -399,6 +485,25 @@ export const SpecialtyCabinetBody = ({
     );
   }
 
+  if (variant === 'OPEN_SHELF') {
+    return (
+      <OpenShelfCompartment
+        width={width}
+        height={height}
+        depth={depth}
+        position={position}
+        carcassColor={carcassColor}
+        shelfCount={shelfCount}
+        shelfThicknessMm={shelfThicknessMm}
+        shelfDepthMm={shelfDepthMm}
+        verticalLed={verticalLed}
+        enablePointLight={enablePointLight}
+        realistic={realistic}
+        roughness={roughness}
+      />
+    );
+  }
+
   if (variant === 'ROLLING_SHUTTER') {
     return (
       <RollingShutterCompartment
@@ -422,6 +527,10 @@ export const SpecialtyCabinetBody = ({
         carcassColor={carcassColor}
         hasDoubleDoor={hasDoubleDoor}
         hasLoft={variant === 'LOFT_GLASS_TALL'}
+        shelfCount={shelfCount}
+        shelfThicknessMm={shelfThicknessMm}
+        shelfDepthMm={shelfDepthMm}
+        handleType={handleType}
         realistic={realistic}
         roughness={roughness}
       />
@@ -438,7 +547,12 @@ export const SpecialtyCabinetBody = ({
       hasDoubleDoor={hasDoubleDoor}
       doorCount={doorCount}
       shelfCount={shelfCount}
+      shelfThicknessMm={shelfThicknessMm}
+      shelfDepthMm={shelfDepthMm}
       drawerCount={drawerCount}
+      handleType={handleType}
+      isWall={isWall}
+      isTall={isTall}
       verticalLed={verticalLed}
       enablePointLight={enablePointLight}
       realistic={realistic}

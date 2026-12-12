@@ -8,11 +8,18 @@ import { to3DCoordinates, getCornerWingDepthMm,
   getCabinetDoorCount,
   isGlassDoorCabinet,
   isMeshDrawerCabinet,
-  isRollingShutterCabinet
+  isRollingShutterCabinet,
+  isOpenShelfCabinet,
+  getCabinetHandleType,
+  getCabinetShelfConfig,
+  isChimneyWallCabinet,
+  getCabinetChimneyStyle
 } from '../../utils/coordinates';
 import { SpecialtyCabinetBody } from '../canvas3d/SpecialCabinetCompartment';
+import { DoorHandles3D, DrawerHandles3D, CornerHandles3D } from '../canvas3d/CabinetHandles3D';
 import {
   StoveAppliance,
+  ChimneyAppliance,
   BuiltInTallOvenModule,
   BuiltInUnderCounterOvenModule,
   DishwasherAppliance
@@ -23,6 +30,7 @@ export const RealisticCabinet3D = ({
   cabinet,
   roomWidthMm,
   roomLengthMm,
+  roomHeightMm = 2800,
   finishStyle = 'CUSTOM', // 'CUSTOM' (per-component 3D colors) | 'SAGE_GLOSS' | 'ALABASTER' | 'CHARCOAL'
   countertopStyle = 'TERRAZZO', // 'TERRAZZO' | 'WHITE_QUARTZ' | 'BLACK_GRANITE'
   includeAppliances = true,
@@ -32,6 +40,7 @@ export const RealisticCabinet3D = ({
   isUnderCounterOvenAssigned = false,
   isFridgeEnabled = true,
   isChimneyEnabled = true,
+  globalHandleOverride = 'CUSTOM',
   enableGlassShowcase = false,
   isSelected = false,
   onSelectCabinet
@@ -119,6 +128,13 @@ export const RealisticCabinet3D = ({
   const isMeshDrawer = isMeshDrawerCabinet(cabinet);
   const isRollingShutter = isRollingShutterCabinet(cabinet);
   const isGlassShutter = isGlassDoorCabinet(cabinet);
+  const isOpenShelf = isOpenShelfCabinet(cabinet);
+  const isChimneyWall = isChimneyWallCabinet(cabinet);
+  const shelfCfg = getCabinetShelfConfig(cabinet);
+  const handleType =
+    globalHandleOverride && globalHandleOverride !== 'CUSTOM'
+      ? globalHandleOverride
+      : getCabinetHandleType(cabinet);
 
   // Check if this tall unit is configured as a refrigerator
   const isRefrigerator =
@@ -128,12 +144,14 @@ export const RealisticCabinet3D = ({
     !isGlassShutter &&
     !isMeshDrawer &&
     !isRollingShutter &&
+    !isOpenShelf &&
     (cabinet.notes?.toLowerCase().includes('fridge') ||
       cabinet.notes?.toLowerCase().includes('refrigerator') ||
       widthM >= 0.85);
 
   const isGlassDisplay =
     !isRefrigerator &&
+    !isOpenShelf &&
     (isGlassShutter ||
       (enableGlassShowcase &&
         (isTall || isWall) &&
@@ -142,7 +160,9 @@ export const RealisticCabinet3D = ({
     cabinet.cabinetType === 'SPLIT_GLASS_TALL' ||
     cabinet.cabinetType === 'LOFT_GLASS_TALL';
   const specialtyVariant = !isRefrigerator
-    ? isSplitGlassTall
+    ? isOpenShelf
+      ? 'OPEN_SHELF'
+      : isSplitGlassTall
       ? cabinet.cabinetType
       : isGlassDisplay
       ? 'GLASS'
@@ -241,8 +261,11 @@ export const RealisticCabinet3D = ({
                   position={[0, plinthHeight / 2 - countertopThickness / 2, 0]}
                   carcassColor={shutterColor}
                   hasDoubleDoor={hasDoubleDoor}
-                  shelfCount={drawerCount > 0 ? 0 : 1}
+                  shelfCount={drawerCount > 0 ? 0 : shelfCfg.shelfCount}
+                  shelfThicknessMm={shelfCfg.shelfThicknessMm}
+                  shelfDepthMm={shelfCfg.shelfDepthMm}
                   drawerCount={drawerCount}
+                  handleType={handleType}
                   realistic={true}
                   roughness={physicalProps.roughness}
                 />
@@ -265,84 +288,28 @@ export const RealisticCabinet3D = ({
                     />
                   </mesh>
 
-                  {/* C. Modern Handleless Gola Profile / Shadow Gap Accent */}
-                  <mesh
-                    position={[0, heightM / 2 - countertopThickness - 0.025, depthM / 2 + 0.002]}
-                    castShadow
-                  >
-                    <boxGeometry args={[widthM - 0.004, 0.025, 0.02]} />
-                    <meshStandardMaterial color="#09090b" roughness={0.7} />
-                  </mesh>
-
-                  {/* D. Drawer Separation Lines for Drawer Units (1, 2, or 3 Drawers) */}
-                  {cabinet.cabinetType === 'ONE_DRAWER_BASE' && (
-                    <mesh position={[0, heightM * 0.2, depthM / 2 + 0.01]}>
-                      <boxGeometry args={[widthM * 0.72, 0.012, 0.014]} />
-                      <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.2} />
-                    </mesh>
+                  {/* C & D. Configurable Handles (G-Profile / Top-Edge / Slim Handle) for Drawers & Doors */}
+                  {cabinet.cabinetType !== 'HOB_BASE' && (
+                    drawerCount > 0 ? (
+                      <DrawerHandles3D
+                        handleType={handleType}
+                        drawerCount={drawerCount}
+                        width={widthM}
+                        height={heightM - plinthHeight - countertopThickness}
+                        doorZ={depthM / 2}
+                        centerY={plinthHeight / 2 - countertopThickness / 2}
+                      />
+                    ) : (
+                      <DoorHandles3D
+                        handleType={handleType}
+                        doorCount={hasDoubleDoor ? 2 : 1}
+                        width={widthM}
+                        height={heightM - plinthHeight - countertopThickness}
+                        doorZ={depthM / 2}
+                        centerY={plinthHeight / 2 - countertopThickness / 2}
+                      />
+                    )
                   )}
-                  {cabinet.cabinetType === 'TWO_DRAWER_BASE' && (
-                    <>
-                      <mesh position={[0, 0.0, depthM / 2 + 0.002]}>
-                        <boxGeometry args={[widthM - 0.01, 0.006, 0.004]} />
-                        <meshStandardMaterial color="#0f172a" />
-                      </mesh>
-                      <mesh position={[0, heightM * 0.22, depthM / 2 + 0.01]}>
-                        <boxGeometry args={[widthM * 0.72, 0.01, 0.012]} />
-                        <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.2} />
-                      </mesh>
-                      <mesh position={[0, -heightM * 0.14, depthM / 2 + 0.01]}>
-                        <boxGeometry args={[widthM * 0.72, 0.01, 0.012]} />
-                        <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.2} />
-                      </mesh>
-                    </>
-                  )}
-                  {cabinet.cabinetType === 'DRAWER_BASE' && (
-                    <>
-                      <mesh position={[0, heightM * 0.1, depthM / 2 + 0.002]}>
-                        <boxGeometry args={[widthM - 0.01, 0.006, 0.004]} />
-                        <meshStandardMaterial color="#0f172a" />
-                      </mesh>
-                      <mesh position={[0, -heightM * 0.18, depthM / 2 + 0.002]}>
-                        <boxGeometry args={[widthM - 0.01, 0.006, 0.004]} />
-                        <meshStandardMaterial color="#0f172a" />
-                      </mesh>
-                      <mesh position={[0, heightM * 0.12, depthM / 2 + 0.01]}>
-                        <boxGeometry args={[widthM * 0.7, 0.01, 0.012]} />
-                        <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.2} />
-                      </mesh>
-                      <mesh position={[0, -heightM * 0.16, depthM / 2 + 0.01]}>
-                        <boxGeometry args={[widthM * 0.7, 0.01, 0.012]} />
-                        <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.2} />
-                      </mesh>
-                    </>
-                  )}
-                  {cabinet.cabinetType !== 'ONE_DRAWER_BASE' &&
-                    cabinet.cabinetType !== 'TWO_DRAWER_BASE' &&
-                    cabinet.cabinetType !== 'DRAWER_BASE' &&
-                    cabinet.cabinetType !== 'HOB_BASE' && (
-                      hasDoubleDoor ? (
-                        <>
-                          <mesh position={[0, plinthHeight / 2 - countertopThickness / 2, depthM / 2 + 0.002]}>
-                            <boxGeometry args={[0.006, heightM - plinthHeight - countertopThickness - 0.035, 0.004]} />
-                            <meshStandardMaterial color="#09090b" />
-                          </mesh>
-                          <mesh position={[-Math.min(0.055, widthM * 0.12), heightM * 0.08, depthM / 2 + 0.012]}>
-                            <boxGeometry args={[0.01, 0.18, 0.014]} />
-                            <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-                          </mesh>
-                          <mesh position={[Math.min(0.055, widthM * 0.12), heightM * 0.08, depthM / 2 + 0.012]}>
-                            <boxGeometry args={[0.01, 0.18, 0.014]} />
-                            <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-                          </mesh>
-                        </>
-                      ) : (
-                        <mesh position={[widthM * 0.34, heightM * 0.08, depthM / 2 + 0.012]}>
-                          <boxGeometry args={[0.01, 0.18, 0.014]} />
-                          <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-                        </mesh>
-                      )
-                    )}
                 </>
               )}
 
@@ -409,7 +376,16 @@ export const RealisticCabinet3D = ({
       {/* ============================================================ */}
       {isWall && (
         <group castShadow receiveShadow>
-          {specialtyVariant ? (
+          {isChimneyWall ? (
+            <ChimneyAppliance
+              width={widthM}
+              depth={depthM}
+              roomHeightM={roomHeightMm / 1000 - ((cabinet.posZ || 1550) / 1000 + heightM / 2)}
+              mountBaseY={-heightM / 2}
+              chimneyStyle={getCabinetChimneyStyle(cabinet)}
+              position={[0, 0, 0]}
+            />
+          ) : specialtyVariant ? (
             <SpecialtyCabinetBody
               variant={specialtyVariant}
               width={widthM - 0.004}
@@ -418,8 +394,12 @@ export const RealisticCabinet3D = ({
               carcassColor={shutterColor}
               hasDoubleDoor={hasDoubleDoor}
               doorCount={doorCount}
-              shelfCount={1}
-              enablePointLight={specialtyVariant === 'GLASS'}
+              shelfCount={shelfCfg.shelfCount}
+              shelfThicknessMm={shelfCfg.shelfThicknessMm}
+              shelfDepthMm={shelfCfg.shelfDepthMm}
+              handleType={handleType}
+              isWall={true}
+              enablePointLight={specialtyVariant === 'GLASS' || specialtyVariant === 'OPEN_SHELF'}
               realistic={true}
               roughness={physicalProps.roughness}
             />
@@ -436,75 +416,31 @@ export const RealisticCabinet3D = ({
                   clearcoatRoughness={physicalProps.clearcoatRoughness}
                 />
               </mesh>
-
-              {/* Subtle Finger Pull Bottom Gap */}
-              <mesh position={[0, -heightM / 2 + 0.01, depthM / 2 + 0.002]}>
-                <boxGeometry args={[widthM - 0.01, 0.018, 0.01]} />
-                <meshStandardMaterial color="#0f172a" roughness={0.8} />
-              </mesh>
-              {doorCount === 3 ? (
-                <>
-                  {[-widthM / 6, widthM / 6].map((mx, idx) => (
-                    <mesh key={idx} position={[mx, 0, depthM / 2 + 0.002]}>
-                      <boxGeometry args={[0.005, heightM - 0.025, 0.004]} />
-                      <meshStandardMaterial color="#09090b" />
-                    </mesh>
-                  ))}
-                  {[-widthM / 6 - 0.045, -widthM / 6 + 0.045, widthM / 6 + 0.045].map((hx, idx) => (
-                    <mesh key={`h-${idx}`} position={[hx, -heightM * 0.22, depthM / 2 + 0.01]}>
-                      <boxGeometry args={[0.008, 0.14, 0.012]} />
-                      <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-                    </mesh>
-                  ))}
-                </>
-              ) : hasDoubleDoor ? (
-                <>
-                  <mesh position={[0, 0, depthM / 2 + 0.002]}>
-                    <boxGeometry args={[0.005, heightM - 0.025, 0.004]} />
-                    <meshStandardMaterial color="#09090b" />
-                  </mesh>
-                  <mesh position={[-Math.min(0.055, widthM * 0.12), -heightM * 0.22, depthM / 2 + 0.01]}>
-                    <boxGeometry args={[0.008, 0.14, 0.012]} />
-                    <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-                  </mesh>
-                  <mesh position={[Math.min(0.055, widthM * 0.12), -heightM * 0.22, depthM / 2 + 0.01]}>
-                    <boxGeometry args={[0.008, 0.14, 0.012]} />
-                    <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-                  </mesh>
-                </>
-              ) : (
-                <mesh position={[widthM * 0.34, -heightM * 0.22, depthM / 2 + 0.01]}>
-                  <boxGeometry args={[0.008, 0.14, 0.012]} />
-                  <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-                </mesh>
-              )}
+              <DoorHandles3D
+                handleType={handleType}
+                doorCount={doorCount}
+                width={widthM}
+                height={heightM}
+                doorZ={depthM / 2}
+                isWall={true}
+              />
             </>
           )}
 
           {/* C. Under-Cabinet Warm LED Light Strip (Illuminates Backsplash) */}
-          <group position={[0, -heightM / 2 - 0.005, depthM * 0.1]}>
-            {/* Emissive Strip */}
-            <mesh>
-              <boxGeometry args={[widthM * 0.9, 0.006, 0.02]} />
-              <meshBasicMaterial color="#fef08a" />
-            </mesh>
-            {/* Downward Warm Ambient Glow */}
-            <pointLight
-              color="#fef08a"
-              intensity={0.45}
-              distance={1.2}
-              decay={2}
-              position={[0, -0.05, 0]}
-            />
-          </group>
-
-          {/* D. Integrated Chimney Extractor Hood for HOB Run (hidden when dedicated Studio Chimney is active) */}
-          {cabinet.notes?.toLowerCase().includes('chimney') && includeAppliances && !isChimneyEnabled && (
-            <group position={[0, -0.15, 0.04]}>
-              <mesh castShadow>
-                <boxGeometry args={[widthM, 0.06, depthM + 0.12]} />
-                <meshStandardMaterial color="#0f172a" metalness={0.85} roughness={0.15} />
+          {!isChimneyWall && (
+            <group position={[0, -heightM / 2 - 0.005, depthM * 0.1]}>
+              <mesh>
+                <boxGeometry args={[widthM * 0.9, 0.006, 0.02]} />
+                <meshBasicMaterial color="#fef08a" />
               </mesh>
+              <pointLight
+                color="#fef08a"
+                intensity={0.45}
+                distance={1.2}
+                decay={2}
+                position={[0, -0.05, 0]}
+              />
             </group>
           )}
         </group>
@@ -578,7 +514,11 @@ export const RealisticCabinet3D = ({
                 position={[0, plinthHeight / 2, 0]}
                 carcassColor={shutterColor}
                 hasDoubleDoor={hasDoubleDoor}
-                shelfCount={4}
+                shelfCount={shelfCfg.shelfCount}
+                shelfThicknessMm={shelfCfg.shelfThicknessMm}
+                shelfDepthMm={shelfCfg.shelfDepthMm}
+                handleType={handleType}
+                isTall={true}
                 verticalLed={true}
                 enablePointLight={true}
                 realistic={true}
@@ -627,28 +567,15 @@ export const RealisticCabinet3D = ({
                 <meshStandardMaterial color="#0f172a" />
               </mesh>
 
-              {/* Single vs Double Door Tall Shutters */}
-              {hasDoubleDoor ? (
-                <>
-                  <mesh position={[0, plinthHeight / 2, depthM / 2 + 0.002]}>
-                    <boxGeometry args={[0.006, heightM - plinthHeight - 0.02, 0.004]} />
-                    <meshStandardMaterial color="#09090b" />
-                  </mesh>
-                  <mesh position={[-Math.min(0.06, widthM * 0.12), 0.1, depthM / 2 + 0.014]}>
-                    <boxGeometry args={[0.012, 0.45, 0.015]} />
-                    <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-                  </mesh>
-                  <mesh position={[Math.min(0.06, widthM * 0.12), 0.1, depthM / 2 + 0.014]}>
-                    <boxGeometry args={[0.012, 0.45, 0.015]} />
-                    <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-                  </mesh>
-                </>
-              ) : (
-                <mesh position={[widthM / 3.5, 0.1, depthM / 2 + 0.014]}>
-                  <boxGeometry args={[0.012, 0.45, 0.015]} />
-                  <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-                </mesh>
-              )}
+              <DoorHandles3D
+                handleType={handleType}
+                doorCount={hasDoubleDoor ? 2 : 1}
+                width={widthM}
+                height={heightM - plinthHeight}
+                doorZ={depthM / 2}
+                centerY={plinthHeight / 2}
+                isTall={true}
+              />
             </group>
           )}
         </group>
@@ -694,15 +621,16 @@ export const RealisticCabinet3D = ({
                 <meshPhysicalMaterial color={shutterColor} roughness={physicalProps.roughness} metalness={physicalProps.metalness} clearcoat={physicalProps.clearcoat} clearcoatRoughness={physicalProps.clearcoatRoughness} />
               </mesh>
 
-              {/* Gola Handleless Shadow Gaps along inner L edges */}
-              <mesh position={[widthM / 2 - armExtWidthM / 2, heightM / 2 - countertopThickness - 0.025, -depthM / 2 + wingM + 0.002]}>
-                <boxGeometry args={[armExtWidthM, 0.025, 0.02]} />
-                <meshStandardMaterial color="#09090b" roughness={0.7} />
-              </mesh>
-              <mesh position={[-widthM / 2 + wingM + 0.002, heightM / 2 - countertopThickness - 0.025, depthM / 2 - armExtDepthM / 2]}>
-                <boxGeometry args={[0.02, 0.025, armExtDepthM]} />
-                <meshStandardMaterial color="#09090b" roughness={0.7} />
-              </mesh>
+              <CornerHandles3D
+                handleType={handleType}
+                width={widthM}
+                height={heightM - plinthHeight - countertopThickness}
+                depth={depthM}
+                wing={wingM}
+                armExtWidth={armExtWidthM}
+                armExtDepth={armExtDepthM}
+                centerY={plinthHeight / 2 - countertopThickness / 2}
+              />
             </>
           )}
 
@@ -742,6 +670,16 @@ export const RealisticCabinet3D = ({
                 <boxGeometry args={[wingM, heightM, armExtDepthM - 0.004]} />
                 <meshPhysicalMaterial color={shutterColor} roughness={physicalProps.roughness} metalness={physicalProps.metalness} clearcoat={physicalProps.clearcoat} clearcoatRoughness={physicalProps.clearcoatRoughness} />
               </mesh>
+              <CornerHandles3D
+                handleType={handleType}
+                width={widthM}
+                height={heightM}
+                depth={depthM}
+                wing={wingM}
+                armExtWidth={armExtWidthM}
+                armExtDepth={armExtDepthM}
+                isWall={true}
+              />
             </>
           )}
           {/* Under-cabinet warm LED strip along L arms */}

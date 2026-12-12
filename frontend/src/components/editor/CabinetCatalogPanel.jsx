@@ -61,7 +61,17 @@ export const CabinetCatalogPanel = ({ onAddCabinet }) => {
                   {item.name}
                 </span>
                 <div className="flex items-center space-x-1 flex-shrink-0">
-                  {item.shutterMaterial === 'GLASS' && (
+                  {item.shutterMaterial === 'OPEN_SHELF' && (
+                    <span className="text-[9px] bg-orange-950/80 text-orange-300 px-1.5 py-0.5 rounded border border-orange-500/50 font-medium">
+                      NO DOOR
+                    </span>
+                  )}
+                  {item.notes?.toLowerCase().includes('chimney') && (
+                    <span className="text-[9px] bg-indigo-950/80 text-indigo-300 px-1.5 py-0.5 rounded border border-indigo-500/50 font-medium">
+                      CHIMNEY
+                    </span>
+                  )}
+                  {item.shutterMaterial === 'GLASS' && !item.notes?.toLowerCase().includes('chimney') && (
                     <span className="text-[9px] bg-sky-950/80 text-sky-300 px-1.5 py-0.5 rounded border border-sky-600/50 font-medium">
                       GLASS
                     </span>

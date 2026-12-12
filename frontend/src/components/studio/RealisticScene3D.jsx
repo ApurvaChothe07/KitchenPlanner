@@ -28,6 +28,7 @@ export const RealisticScene3D = forwardRef(({
   includeAppliances = true,
   studioAppliances = DEFAULT_STUDIO_APPLIANCES,
   applianceOptions = DEFAULT_APPLIANCE_OPTIONS,
+  globalHandleOverride = 'CUSTOM',
   enableGlassShowcase = false,
   cameraPreset = 'FRONT', // 'FRONT' | 'CORRIDOR' | 'SHOWCASE' | 'ISO'
   calibration = { scale: 1, offsetX: 0, offsetY: 0, offsetZ: 0, rotationY: 0 },
@@ -207,10 +208,12 @@ export const RealisticScene3D = forwardRef(({
             cabinet={cabinet}
             roomWidthMm={design.roomWidthMm}
             roomLengthMm={design.roomLengthMm}
+            roomHeightMm={design.roomHeightMm}
             finishStyle={finishStyle}
             countertopStyle={countertopStyle}
             includeAppliances={includeAppliances}
             enableGlassShowcase={enableGlassShowcase}
+            globalHandleOverride={globalHandleOverride}
             isStoveAssigned={applianceLayout.stoveCabId === cabinet.id}
             isDishwasherAssigned={applianceLayout.dishwasherCabId === cabinet.id}
             isBuiltInOvenAssigned={applianceLayout.ovenTallCabId === cabinet.id}

@@ -234,6 +234,22 @@ export const KitchenEditor = ({
     setIsDirty(true);
   };
 
+  // Apply Handle Style (G-Profile, Top-Edge, Slim Handle) to All Cabinets
+  const handleApplyHandleToAll = (handleType) => {
+    setDesign((prev) => ({
+      ...prev,
+      cabinets: prev.cabinets.map((cab) => {
+        const cleanedNotes = (cab.notes || '').replace(/\s*\[handle:[^\]]*\]/gi, '').trim();
+        return {
+          ...cab,
+          handleType,
+          notes: cleanedNotes ? `${cleanedNotes} [handle:${handleType}]` : `[handle:${handleType}]`
+        };
+      })
+    }));
+    setIsDirty(true);
+  };
+
   // Cabinet Duplicate Handler
   const handleDuplicateCabinet = (cab) => {
     const tempId = generateUniqueTempId();
@@ -453,6 +469,7 @@ export const KitchenEditor = ({
             onDuplicateCabinet={handleDuplicateCabinet}
             onDeselect={() => setSelectedCabinetId(null)}
             onApplyColorToType={handleApplyColorToType}
+            onApplyHandleToAll={handleApplyHandleToAll}
           />
         )}
       </div>

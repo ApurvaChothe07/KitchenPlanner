@@ -7,6 +7,17 @@ import {
   APPLIANCE_FOOTPRINTS_M,
   computeStudioApplianceLayout
 } from './studioAppliancesLayout.js';
+import {
+  CABINET_HANDLE_TYPES,
+  isOpenShelfCabinet,
+  getCabinetHandleType,
+  withCabinetHandleType,
+  getCabinetShelfConfig,
+  withCabinetShelfConfig,
+  isChimneyWallCabinet,
+  getCabinetChimneyStyle,
+  withCabinetChimneyStyle
+} from './coordinates.js';
 
 console.log('Running Studio Appliances Non-Overlapping & Options Verification...');
 
@@ -121,4 +132,52 @@ for (const ovenOpt of OVEN_PLACEMENT_OPTIONS) {
   }
 }
 console.log('✓ All 25 Oven × Air Fryer placement combinations verified with zero overlaps');
+
+// 4. Handle Styles, Open Shelf Tall (No Door) & Adjustable Shelf Config, Wall Chimney Presets
+let testTall = {
+  id: 99,
+  cabinetType: 'TALL',
+  widthMm: 900,
+  depthMm: 600,
+  heightMm: 2100,
+  shutterMaterial: 'OPEN_SHELF',
+  notes: 'Doorless open tall unit'
+};
+assert.strictEqual(isOpenShelfCabinet(testTall), true);
+testTall = withCabinetShelfConfig(testTall, { shelfCount: 6, shelfThicknessMm: 28, shelfDepthMm: 450 });
+const shelfCfg = getCabinetShelfConfig(testTall);
+assert.strictEqual(shelfCfg.shelfCount, 6);
+assert.strictEqual(shelfCfg.shelfThicknessMm, 28);
+assert.strictEqual(shelfCfg.shelfDepthMm, 450);
+
+for (const ht of CABINET_HANDLE_TYPES) {
+  const updated = withCabinetHandleType({ id: 50, notes: 'Base cab' }, ht.id);
+  assert.strictEqual(getCabinetHandleType(updated), ht.id);
+}
+
+const chimneyWall = withCabinetChimneyStyle(
+  { id: 77, cabinetType: 'WALL', posX: 1500, posY: 0, posZ: 1550, widthMm: 900, depthMm: 450, heightMm: 700, notes: 'Chimney extractor hood' },
+  'T_SHAPE'
+);
+assert.strictEqual(isChimneyWallCabinet(chimneyWall), true);
+assert.strictEqual(getCabinetChimneyStyle(chimneyWall), 'T_SHAPE');
+
+const openTallLayout = computeStudioApplianceLayout(
+  {
+    roomWidthMm: 4500,
+    roomLengthMm: 3600,
+    roomHeightMm: 2800,
+    cabinets: [testTall, chimneyWall]
+  },
+  DEFAULT_STUDIO_APPLIANCES,
+  true
+);
+assert.strictEqual(openTallLayout.ovenTallCabId, null, 'Doorless OPEN_SHELF tall unit must stay open (not oven)');
+assert.strictEqual(
+  openTallLayout.placements.filter((p) => p.type === 'chimney').length,
+  0,
+  'Existing chimney wall hood suppresses duplicate studio chimney'
+);
+console.log('✓ Open shelf tall unit, adjustable shelf sizes, 3 handle profiles, and wall chimney presets verified');
+
 console.log('\nALL STUDIO APPLIANCE LAYOUT TESTS PASSED SUCCESSFULLY!');

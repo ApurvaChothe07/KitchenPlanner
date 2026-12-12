@@ -8,6 +8,8 @@ import {
   isGlassDoorCabinet,
   isMeshDrawerCabinet,
   isRollingShutterCabinet,
+  isOpenShelfCabinet,
+  isChimneyWallCabinet,
   isSplitGlassTallType
 } from './coordinates.js';
 
@@ -129,6 +131,7 @@ export const computeStudioApplianceLayout = (
       !isGlassDoorCabinet(c) &&
       !isMeshDrawerCabinet(c) &&
       !isRollingShutterCabinet(c) &&
+      !isOpenShelfCabinet(c) &&
       !isSplitGlassTallType(c.cabinetType) &&
       (n.includes('fridge') || n.includes('refrigerator') || (c.widthMm || 0) >= 850)
     );
@@ -137,7 +140,14 @@ export const computeStudioApplianceLayout = (
   const existingOvenTall =
     cabinets.find((c) => {
       if (c.cabinetType !== 'TALL' || c.id === existingFridgeTall?.id) return false;
-      if (isGlassDoorCabinet(c) || isMeshDrawerCabinet(c) || isRollingShutterCabinet(c)) return false;
+      if (
+        isGlassDoorCabinet(c) ||
+        isMeshDrawerCabinet(c) ||
+        isRollingShutterCabinet(c) ||
+        isOpenShelfCabinet(c)
+      ) {
+        return false;
+      }
       const n = (c.notes || '').toLowerCase();
       return n.includes('oven') || n.includes('microwave');
     }) ||
@@ -147,10 +157,12 @@ export const computeStudioApplianceLayout = (
         c.id !== existingFridgeTall?.id &&
         !isGlassDoorCabinet(c) &&
         !isMeshDrawerCabinet(c) &&
-        !isRollingShutterCabinet(c)
+        !isRollingShutterCabinet(c) &&
+        !isOpenShelfCabinet(c)
     );
 
   const hobBase = cabinets.find((c) => c.cabinetType === 'HOB_BASE');
+  const existingChimneyWall = cabinets.find((c) => isChimneyWallCabinet(c));
 
   const baseCandidates = cabinets.filter(
     (c) =>
@@ -381,7 +393,7 @@ export const computeStudioApplianceLayout = (
   }
 
   // Reserve chimney volumetric footprint vertically so Fridge/Tall Oven never clip into Chimney
-  if (activeAppliances.chimney) {
+  if (activeAppliances.chimney && !existingChimneyWall) {
     const refStove =
       activeStoveWorld ||
       (hobBase
@@ -519,6 +531,7 @@ export const computeStudioApplianceLayout = (
             !isGlassDoorCabinet(c) &&
             !isMeshDrawerCabinet(c) &&
             !isRollingShutterCabinet(c) &&
+            !isOpenShelfCabinet(c) &&
             (c.widthMm || 0) >= 500
         ) || hobBase;
 
@@ -573,6 +586,7 @@ export const computeStudioApplianceLayout = (
       !isGlassDoorCabinet(c) &&
       !isMeshDrawerCabinet(c) &&
       !isRollingShutterCabinet(c) &&
+      !isOpenShelfCabinet(c) &&
       (c.widthMm || 0) >= 500
   );
 

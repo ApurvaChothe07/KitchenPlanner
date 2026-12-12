@@ -1,4 +1,5 @@
 import React from 'react';
+import { DoorHandles3D, DrawerHandles3D } from './CabinetHandles3D';
 
 /**
  * Shared 3D transparent glass-door cabinet box with hollow interior,
@@ -15,7 +16,12 @@ export const GlassDoorCompartment = ({
   hasDoubleDoor = false,
   doorCount = 0,
   shelfCount = 1,
+  shelfThicknessMm = 8,
+  shelfDepthMm = null,
   drawerCount = 0,
+  handleType = 'SLIM_HANDLE',
+  isWall = false,
+  isTall = false,
   verticalLed = false,
   enablePointLight = false,
   realistic = false,
@@ -38,14 +44,13 @@ export const GlassDoorCompartment = ({
       ? [0]
       : [];
 
-  const handlePositionsX =
-    effectiveDoorCount === 3
-      ? [-width / 6 - Math.min(0.04, width * 0.04), -width / 6 + Math.min(0.04, width * 0.04), width / 6 + Math.min(0.04, width * 0.04)]
-      : effectiveDoorCount === 2
-      ? [-Math.min(0.045, width * 0.1), Math.min(0.045, width * 0.1)]
-      : [width / 2 - fw - 0.012];
-
   const shelfIndices = Array.from({ length: Math.max(0, shelfCount) }, (_, i) => i + 1);
+  const shelfThickM = Math.max(0.007, Math.min(0.05, (shelfThicknessMm || 8) / 1000));
+  const maxShelfD = Math.max(0.04, depth - t - 0.025);
+  const shelfDepthM = shelfDepthMm
+    ? Math.max(0.04, Math.min(maxShelfD, shelfDepthMm / 1000))
+    : maxShelfD;
+  const shelfCenterZ = -depth / 2 + t + shelfDepthM / 2 + 0.004;
   const drawerDividerYs =
     drawerCount === 2
       ? [0]
@@ -101,11 +106,10 @@ export const GlassDoorCompartment = ({
       {shelfIndices.map((idx) => {
         const shelfY = -height / 2 + t + (innerH * idx) / (shelfCount + 1);
         const shelfW = Math.max(0.04, innerW - 0.006);
-        const shelfD = Math.max(0.04, depth - t - 0.025);
         return (
-          <group key={idx} position={[0, shelfY, 0.004]}>
+          <group key={idx} position={[0, shelfY, shelfCenterZ]}>
             <mesh renderOrder={1}>
-              <boxGeometry args={[shelfW, 0.007, shelfD]} />
+              <boxGeometry args={[shelfW, shelfThickM, shelfDepthM]} />
               <meshStandardMaterial
                 color="#d9f99d"
                 transparent
@@ -116,8 +120,8 @@ export const GlassDoorCompartment = ({
               />
             </mesh>
             {/* Polished front glass shelf edge */}
-            <mesh position={[0, 0, shelfD / 2 - 0.003]} renderOrder={1}>
-              <boxGeometry args={[shelfW, 0.007, 0.006]} />
+            <mesh position={[0, 0, shelfDepthM / 2 - 0.003]} renderOrder={1}>
+              <boxGeometry args={[shelfW, shelfThickM, 0.006]} />
               <meshStandardMaterial
                 color="#ecfccb"
                 transparent
@@ -215,44 +219,27 @@ export const GlassDoorCompartment = ({
         </mesh>
 
         {/* Door / Drawer Handles */}
-        {drawerCount === 1 ? (
-          <mesh position={[0, height * 0.25, ft / 2 + 0.006]}>
-            <boxGeometry args={[Math.min(width * 0.55, width - 0.08), 0.01, 0.012]} />
-            <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-          </mesh>
-        ) : drawerCount === 2 ? (
-          <>
-            <mesh position={[0, height * 0.24, ft / 2 + 0.006]}>
-              <boxGeometry args={[Math.min(width * 0.55, width - 0.08), 0.01, 0.012]} />
-              <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-            </mesh>
-            <mesh position={[0, -height * 0.14, ft / 2 + 0.006]}>
-              <boxGeometry args={[Math.min(width * 0.55, width - 0.08), 0.01, 0.012]} />
-              <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-            </mesh>
-          </>
-        ) : drawerCount === 3 ? (
-          <>
-            <mesh position={[0, height * 0.28, ft / 2 + 0.006]}>
-              <boxGeometry args={[Math.min(width * 0.55, width - 0.08), 0.01, 0.012]} />
-              <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-            </mesh>
-            <mesh position={[0, 0, ft / 2 + 0.006]}>
-              <boxGeometry args={[Math.min(width * 0.55, width - 0.08), 0.01, 0.012]} />
-              <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-            </mesh>
-            <mesh position={[0, -height * 0.28, ft / 2 + 0.006]}>
-              <boxGeometry args={[Math.min(width * 0.55, width - 0.08), 0.01, 0.012]} />
-              <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-            </mesh>
-          </>
+        {drawerCount > 0 ? (
+          <DrawerHandles3D
+            handleType={handleType}
+            drawerCount={drawerCount}
+            width={width}
+            height={height}
+            doorZ={ft / 2}
+            renderDividers={false}
+          />
         ) : (
-          handlePositionsX.map((hx, idx) => (
-            <mesh key={`handle-${idx}`} position={[hx, 0, ft / 2 + 0.006]}>
-              <boxGeometry args={[0.008, Math.min(0.32, height * 0.28), 0.012]} />
-              <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.2} />
-            </mesh>
-          ))
+          <DoorHandles3D
+            handleType={handleType}
+            doorCount={effectiveDoorCount}
+            width={width}
+            height={height}
+            doorZ={ft / 2}
+            isWall={isWall}
+            isTall={isTall}
+            renderSeams={false}
+            metalColor={handleType === 'SLIM_HANDLE' ? '#1e293b' : undefined}
+          />
         )}
       </group>
     </group>
@@ -400,6 +387,10 @@ export const SplitGlassTallCompartment = ({
   carcassColor = '#7cb5c9',
   hasDoubleDoor = true,
   hasLoft = false,
+  shelfCount = 2,
+  shelfThicknessMm = 8,
+  shelfDepthMm = null,
+  handleType = 'SLIM_HANDLE',
   realistic = false,
   roughness = 0.28
 }) => {
@@ -411,7 +402,6 @@ export const SplitGlassTallCompartment = ({
   const botY = -height / 2 + botH / 2;
   const glassY = -height / 2 + botH + gap + glassH / 2;
   const loftY = height / 2 - loftH / 2;
-  const handleOffsetX = Math.min(0.055, width * 0.12);
 
   return (
     <group position={position}>
@@ -424,27 +414,15 @@ export const SplitGlassTallCompartment = ({
           <meshStandardMaterial color={carcassColor} roughness={roughness} metalness={0.1} />
         )}
       </mesh>
-      {hasDoubleDoor ? (
-        <>
-          <mesh position={[0, botY, depth / 2 + 0.002]}>
-            <boxGeometry args={[0.006, botH - 0.015, 0.004]} />
-            <meshStandardMaterial color="#09090b" />
-          </mesh>
-          <mesh position={[-handleOffsetX, botY + botH * 0.22, depth / 2 + 0.012]}>
-            <boxGeometry args={[0.012, 0.18, 0.016]} />
-            <meshStandardMaterial color="#09090b" metalness={0.8} roughness={0.25} />
-          </mesh>
-          <mesh position={[handleOffsetX, botY + botH * 0.22, depth / 2 + 0.012]}>
-            <boxGeometry args={[0.012, 0.18, 0.016]} />
-            <meshStandardMaterial color="#09090b" metalness={0.8} roughness={0.25} />
-          </mesh>
-        </>
-      ) : (
-        <mesh position={[width * 0.34, botY + botH * 0.22, depth / 2 + 0.012]}>
-          <boxGeometry args={[0.012, 0.18, 0.016]} />
-          <meshStandardMaterial color="#09090b" metalness={0.8} roughness={0.25} />
-        </mesh>
-      )}
+      <DoorHandles3D
+        handleType={handleType}
+        doorCount={hasDoubleDoor ? 2 : 1}
+        width={width}
+        height={botH}
+        doorZ={depth / 2}
+        centerY={botY}
+        metalColor={handleType === 'SLIM_HANDLE' ? '#09090b' : undefined}
+      />
 
       {/* 2. Black-Framed Transparent Glass Showcase Section */}
       <GlassDoorCompartment
@@ -455,7 +433,11 @@ export const SplitGlassTallCompartment = ({
         carcassColor={carcassColor}
         interiorColor="#ecece3"
         hasDoubleDoor={hasDoubleDoor}
-        shelfCount={2}
+        shelfCount={shelfCount}
+        shelfThicknessMm={shelfThicknessMm}
+        shelfDepthMm={shelfDepthMm}
+        handleType={handleType}
+        isTall={true}
         verticalLed={false}
         enablePointLight={realistic}
         realistic={realistic}
@@ -473,12 +455,16 @@ export const SplitGlassTallCompartment = ({
               <meshStandardMaterial color={carcassColor} roughness={roughness} metalness={0.1} />
             )}
           </mesh>
-          {hasDoubleDoor && (
-            <mesh position={[0, loftY, depth / 2 + 0.002]}>
-              <boxGeometry args={[0.005, loftH - 0.012, 0.004]} />
-              <meshStandardMaterial color="#09090b" />
-            </mesh>
-          )}
+          <DoorHandles3D
+            handleType={handleType}
+            doorCount={hasDoubleDoor ? 2 : 1}
+            width={width}
+            height={loftH}
+            doorZ={depth / 2}
+            centerY={loftY}
+            isWall={true}
+            metalColor={handleType === 'SLIM_HANDLE' ? '#09090b' : undefined}
+          />
         </group>
       )}
     </group>

@@ -117,6 +117,137 @@ export const isRollingShutterCabinet = (cabinet) => {
   return notes.includes('rolling shutter') || notes.includes('tambour shutter');
 };
 
+export const isOpenShelfCabinet = (cabinet) => {
+  if (!cabinet) return false;
+  if ((cabinet.shutterMaterial || '').toUpperCase() === 'OPEN_SHELF') return true;
+  const notes = (cabinet.notes || '').toLowerCase();
+  return (
+    notes.includes('open shelf') ||
+    notes.includes('without door') ||
+    notes.includes('no door') ||
+    notes.includes('doorless')
+  );
+};
+
+export const CABINET_HANDLE_TYPES = [
+  { id: 'G_PROFILE', label: 'G-Profile', desc: 'Full-width machined aluminum G-channel profile' },
+  { id: 'TOP_EDGE', label: 'Top-Edge', desc: 'Sleek flush anodized finger-pull lip along edge' },
+  { id: 'SLIM_HANDLE', label: 'Slim Handle', desc: 'Minimalist thin architectural bar pull' }
+];
+
+const replaceNoteTag = (notes, key, val) => {
+  const base = (notes || '').replace(new RegExp(`\\s*\\[${key}:[^\\]]*\\]`, 'gi'), '').trim();
+  if (val === null || val === undefined || val === '') return base;
+  return base ? `${base} [${key}:${val}]` : `[${key}:${val}]`;
+};
+
+const readNoteTag = (notes, key) => {
+  if (!notes) return null;
+  const m = String(notes).match(new RegExp(`\\[${key}:([^\\]]+)\\]`, 'i'));
+  return m ? m[1].trim() : null;
+};
+
+export const getCabinetHandleType = (cabinet) => {
+  if (!cabinet) return 'SLIM_HANDLE';
+  const raw = (cabinet.handleType || readNoteTag(cabinet.notes, 'handle') || '').toUpperCase();
+  if (raw === 'G_PROFILE' || raw === 'TOP_EDGE' || raw === 'SLIM_HANDLE') return raw;
+  const n = (cabinet.notes || '').toLowerCase();
+  if (n.includes('g-profile') || n.includes('g profile')) return 'G_PROFILE';
+  if (n.includes('top-edge') || n.includes('topedge') || n.includes('top edge')) return 'TOP_EDGE';
+  return 'SLIM_HANDLE';
+};
+
+export const withCabinetHandleType = (cabinet, handleType) => {
+  const valid = ['G_PROFILE', 'TOP_EDGE', 'SLIM_HANDLE'].includes(handleType)
+    ? handleType
+    : 'SLIM_HANDLE';
+  return {
+    ...cabinet,
+    handleType: valid,
+    notes: replaceNoteTag(cabinet.notes, 'handle', valid)
+  };
+};
+
+export const getCabinetShelfConfig = (cabinet) => {
+  const heightMm = cabinet?.heightMm || 2100;
+  const depthMm = cabinet?.depthMm || 600;
+  const defaultCount = isTallCabinetType(cabinet?.cabinetType)
+    ? Math.max(3, Math.min(7, Math.round((heightMm - 200) / 360)))
+    : isWallElevatedType(cabinet?.cabinetType)
+    ? 1
+    : 1;
+
+  const rawCount = cabinet?.shelfCount ?? readNoteTag(cabinet?.notes, 'shelves');
+  const rawThick = cabinet?.shelfThicknessMm ?? readNoteTag(cabinet?.notes, 'shelfThick');
+  const rawDepth = cabinet?.shelfDepthMm ?? readNoteTag(cabinet?.notes, 'shelfDepth');
+
+  const shelfCount = Math.max(0, Math.min(10, parseInt(rawCount, 10) || defaultCount));
+  const shelfThicknessMm = Math.max(10, Math.min(60, parseInt(rawThick, 10) || 20));
+  const shelfDepthMm = Math.max(
+    150,
+    Math.min(depthMm - 10, parseInt(rawDepth, 10) || Math.max(180, depthMm - 35))
+  );
+  const innerHeightMm = Math.max(150, heightMm - (isTallCabinetType(cabinet?.cabinetType) ? 140 : 40));
+  const spacingMm = Math.round(innerHeightMm / (shelfCount + 1));
+
+  return {
+    shelfCount,
+    shelfThicknessMm,
+    shelfDepthMm,
+    spacingMm
+  };
+};
+
+export const withCabinetShelfConfig = (cabinet, nextCfg) => {
+  const cur = getCabinetShelfConfig(cabinet);
+  const shelfCount = Math.max(1, Math.min(10, parseInt(nextCfg.shelfCount ?? cur.shelfCount, 10) || 1));
+  const shelfThicknessMm = Math.max(
+    10,
+    Math.min(60, parseInt(nextCfg.shelfThicknessMm ?? cur.shelfThicknessMm, 10) || 20)
+  );
+  const maxD = Math.max(200, (cabinet?.depthMm || 600) - 10);
+  const shelfDepthMm = Math.max(
+    150,
+    Math.min(maxD, parseInt(nextCfg.shelfDepthMm ?? cur.shelfDepthMm, 10) || maxD)
+  );
+  let notes = replaceNoteTag(cabinet.notes, 'shelves', shelfCount);
+  notes = replaceNoteTag(notes, 'shelfThick', shelfThicknessMm);
+  notes = replaceNoteTag(notes, 'shelfDepth', shelfDepthMm);
+  return {
+    ...cabinet,
+    shelfCount,
+    shelfThicknessMm,
+    shelfDepthMm,
+    notes
+  };
+};
+
+export const isChimneyWallCabinet = (cabinet) =>
+  Boolean(
+    cabinet &&
+      isWallCabinetType(cabinet.cabinetType) &&
+      (cabinet.notes || '').toLowerCase().includes('chimney')
+  );
+
+export const getCabinetChimneyStyle = (cabinet) => {
+  if (!cabinet) return 'CURVED';
+  const raw = (cabinet.chimneyStyle || readNoteTag(cabinet.notes, 'chimney') || '').toUpperCase();
+  if (raw === 'T_SHAPE' || raw === 'TSHAPE') return 'T_SHAPE';
+  if (raw === 'CURVED' || raw === 'CURVE') return 'CURVED';
+  const n = (cabinet.notes || '').toLowerCase();
+  if (n.includes('t-shape') || n.includes('t shape')) return 'T_SHAPE';
+  return 'CURVED';
+};
+
+export const withCabinetChimneyStyle = (cabinet, chimneyStyle) => {
+  const valid = chimneyStyle === 'T_SHAPE' ? 'T_SHAPE' : 'CURVED';
+  return {
+    ...cabinet,
+    chimneyStyle: valid,
+    notes: replaceNoteTag(cabinet.notes, 'chimney', valid)
+  };
+};
+
 export const getCornerWingDepthMm = (cabinet) => {
   const minDim = Math.min(cabinet.widthMm || 900, cabinet.depthMm || 900);
   if (cabinet.cabinetType === 'WALL_CORNER') {
@@ -715,12 +846,60 @@ export const PREDEFINED_CABINETS = [
         shutterMaterial: 'ACRYLIC',
         finishColor: '#94a3b8',
         notes: '90° L-shaped overhead wall corner cabinet with bi-fold doors'
+      },
+      {
+        cabinetType: 'WALL',
+        name: 'Curved Glass Chimney Hood',
+        widthMm: 900,
+        depthMm: 450,
+        heightMm: 700,
+        posZ: 1550,
+        carcassMaterial: 'MDF',
+        shutterMaterial: 'GLASS',
+        finishColor: '#0f172a',
+        notes: 'Curved tempered glass chimney extractor hood over hob [chimney:CURVED]'
+      },
+      {
+        cabinetType: 'WALL',
+        name: 'T-Shape Glass Chimney Hood',
+        widthMm: 900,
+        depthMm: 450,
+        heightMm: 700,
+        posZ: 1550,
+        carcassMaterial: 'MDF',
+        shutterMaterial: 'GLASS',
+        finishColor: '#0f172a',
+        notes: 'Sleek T-shape flat black glass chimney hood over hob [chimney:T_SHAPE]'
       }
     ]
   },
   {
     category: 'Tall Units',
     items: [
+      {
+        cabinetType: 'TALL',
+        name: 'Open Shelf Tall Unit (No Door)',
+        widthMm: 600,
+        depthMm: 600,
+        heightMm: 2100,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'OPEN_SHELF',
+        finishColor: '#d4a373',
+        notes: 'Doorless open tall shelving unit with adjustable shelf count & size [shelves:5][shelfThick:22][shelfDepth:560]'
+      },
+      {
+        cabinetType: 'DOUBLE_DOOR_TALL',
+        name: 'Wide Open Pantry Tall (No Door)',
+        widthMm: 900,
+        depthMm: 600,
+        heightMm: 2100,
+        posZ: 0,
+        carcassMaterial: 'BWR_PLYWOOD',
+        shutterMaterial: 'OPEN_SHELF',
+        finishColor: '#8c5e3c',
+        notes: 'Wide doorless open pantry shelf tower with adjustable shelves [shelves:5][shelfThick:24][shelfDepth:560]'
+      },
       {
         cabinetType: 'SINGLE_DOOR_TALL',
         name: 'Single Door Pantry Tall',

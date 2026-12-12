@@ -29,10 +29,18 @@ import {
 } from './StudioAppliances';
 import {
   CABINET_COLOR_PALETTE,
+  CABINET_HANDLE_TYPES,
   isLightColor,
   isBaseCabinetType,
   isWallElevatedType,
-  isTallCabinetType
+  isTallCabinetType,
+  isOpenShelfCabinet,
+  getCabinetHandleType,
+  withCabinetHandleType,
+  getCabinetShelfConfig,
+  withCabinetShelfConfig,
+  isRollingShutterCabinet,
+  isChimneyWallCabinet
 } from '../../utils/coordinates';
 
 // Clean neutral empty room template for instant preview before uploading custom photo
@@ -69,6 +77,7 @@ export const RealisticVisualizer = ({
   const [includeAppliances, setIncludeAppliances] = useState(true);
   const [studioAppliances, setStudioAppliances] = useState(DEFAULT_STUDIO_APPLIANCES);
   const [applianceOptions, setApplianceOptions] = useState(DEFAULT_APPLIANCE_OPTIONS);
+  const [globalHandleOverride, setGlobalHandleOverride] = useState('CUSTOM');
   const [enableGlassShowcase, setEnableGlassShowcase] = useState(false);
 
   const toggleStudioAppliance = (applianceId) => {
@@ -651,8 +660,145 @@ export const RealisticVisualizer = ({
                     Apply to all {selectedCabinet.cabinetType.includes('BASE') ? 'Base' : selectedCabinet.cabinetType === 'WALL' ? 'Wall' : 'Tall'} units
                   </button>
                 )}
+
+                {/* Selected Cabinet Handle & Doorless / Shelf Controls */}
+                {onUpdateCabinet && (
+                  <div className="pt-2 border-t border-slate-800 space-y-2">
+                    {isTallCabinetType(selectedCabinet.cabinetType) && (
+                      <label className="flex items-center justify-between text-[10px] text-slate-200 cursor-pointer">
+                        <span>Tall Without Door (Open Shelves)</span>
+                        <input
+                          type="checkbox"
+                          checked={isOpenShelfCabinet(selectedCabinet)}
+                          onChange={(e) =>
+                            onUpdateCabinet({
+                              ...selectedCabinet,
+                              shutterMaterial: e.target.checked ? 'OPEN_SHELF' : 'ACRYLIC'
+                            })
+                          }
+                          className="rounded border-slate-700 bg-slate-800 text-amber-500"
+                        />
+                      </label>
+                    )}
+
+                    {(isOpenShelfCabinet(selectedCabinet) || isTallCabinetType(selectedCabinet.cabinetType)) &&
+                      !isChimneyWallCabinet(selectedCabinet) &&
+                      (() => {
+                        const shelfCfg = getCabinetShelfConfig(selectedCabinet);
+                        const maxD = Math.max(200, (selectedCabinet.depthMm || 600) - 10);
+                        return (
+                          <div className="grid grid-cols-3 gap-1">
+                            <div>
+                              <label className="text-[9px] text-slate-400 block">Shelves</label>
+                              <input
+                                type="number"
+                                min={1}
+                                max={10}
+                                value={shelfCfg.shelfCount}
+                                onChange={(e) =>
+                                  onUpdateCabinet(
+                                    withCabinetShelfConfig(selectedCabinet, { shelfCount: e.target.value })
+                                  )
+                                }
+                                className="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] text-slate-100 font-mono"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[9px] text-slate-400 block">Thick(mm)</label>
+                              <input
+                                type="number"
+                                min={10}
+                                max={60}
+                                step={2}
+                                value={shelfCfg.shelfThicknessMm}
+                                onChange={(e) =>
+                                  onUpdateCabinet(
+                                    withCabinetShelfConfig(selectedCabinet, { shelfThicknessMm: e.target.value })
+                                  )
+                                }
+                                className="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] text-slate-100 font-mono"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[9px] text-slate-400 block">Depth(mm)</label>
+                              <input
+                                type="number"
+                                min={150}
+                                max={maxD}
+                                step={25}
+                                value={shelfCfg.shelfDepthMm}
+                                onChange={(e) =>
+                                  onUpdateCabinet(
+                                    withCabinetShelfConfig(selectedCabinet, { shelfDepthMm: e.target.value })
+                                  )
+                                }
+                                className="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] text-slate-100 font-mono"
+                              />
+                            </div>
+                          </div>
+                        );
+                      })()}
+
+                    {!isOpenShelfCabinet(selectedCabinet) &&
+                      !isRollingShutterCabinet(selectedCabinet) &&
+                      !isChimneyWallCabinet(selectedCabinet) && (
+                        <div>
+                          <span className="block text-[9px] text-slate-400 mb-1">Unit Handle Style</span>
+                          <div className="grid grid-cols-3 gap-1">
+                            {CABINET_HANDLE_TYPES.map((h) => {
+                              const active = getCabinetHandleType(selectedCabinet) === h.id;
+                              return (
+                                <button
+                                  key={h.id}
+                                  type="button"
+                                  onClick={() => {
+                                    onUpdateCabinet(withCabinetHandleType(selectedCabinet, h.id));
+                                    setGlobalHandleOverride('CUSTOM');
+                                  }}
+                                  className={`px-1 py-1 rounded border text-[9px] font-medium ${
+                                    active
+                                      ? 'bg-amber-500/20 border-amber-500/60 text-amber-200'
+                                      : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
+                                  }`}
+                                >
+                                  {h.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                  </div>
+                )}
               </div>
             )}
+
+            {/* Global Handle Profile Preview (All Doors & Drawers) */}
+            <div>
+              <span className="text-[10px] text-slate-400 block mb-1">
+                Cabinet Handles (All Units)
+              </span>
+              <div className="grid grid-cols-4 gap-1">
+                {[
+                  { id: 'CUSTOM', label: 'Design' },
+                  ...CABINET_HANDLE_TYPES
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setGlobalHandleOverride(opt.id)}
+                    className={`py-1 px-1 rounded border text-[10px] font-medium transition ${
+                      globalHandleOverride === opt.id
+                        ? 'bg-amber-500/20 border-amber-500/70 text-amber-200'
+                        : 'bg-slate-800/70 border-slate-700 text-slate-400 hover:text-slate-200'
+                    }`}
+                    title={opt.desc || 'Use each cabinet’s assigned handle'}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             {/* Countertop & Backsplash Material */}
             <div>
@@ -912,6 +1058,7 @@ export const RealisticVisualizer = ({
                 includeAppliances={includeAppliances}
                 studioAppliances={studioAppliances}
                 applianceOptions={applianceOptions}
+                globalHandleOverride={globalHandleOverride}
                 enableGlassShowcase={enableGlassShowcase}
                 cameraPreset={cameraPreset}
                 calibration={calibration}

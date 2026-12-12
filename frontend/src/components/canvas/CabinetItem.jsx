@@ -13,6 +13,9 @@ import {
   isGlassDoorCabinet,
   isMeshDrawerCabinet,
   isRollingShutterCabinet,
+  isOpenShelfCabinet,
+  isChimneyWallCabinet,
+  getCabinetChimneyStyle,
   getCornerWingDepthMm
 } from '../../utils/coordinates';
 
@@ -104,9 +107,13 @@ export const CabinetItem = ({
   const isGlass = isGlassDoorCabinet(cabinet);
   const isMesh = isMeshDrawerCabinet(cabinet);
   const isRolling = isRollingShutterCabinet(cabinet);
+  const isOpenShelf = isOpenShelfCabinet(cabinet);
+  const isChimney = isChimneyWallCabinet(cabinet);
   const wingDepthPx = isLCorner ? mmToPx(getCornerWingDepthMm(cabinet), scale) : depthPx;
   const frontAccentColor = isSelected
     ? '#22c55e'
+    : isOpenShelf
+    ? '#f59e0b'
     : isGlass
     ? '#38bdf8'
     : isMesh
@@ -120,6 +127,8 @@ export const CabinetItem = ({
     ? '#ef4444' // Red if overlapping
     : isSelected
     ? '#22c55e' // Bright Green if selected
+    : isOpenShelf
+    ? '#d97706'
     : isGlass
     ? '#38bdf8'
     : isMesh
@@ -129,8 +138,20 @@ export const CabinetItem = ({
     : isLight
     ? '#475569'
     : colorConfig.stroke;
-  const shutterTag = isGlass ? 'GLASS' : isMesh ? 'MESH' : isRolling ? 'ROLL' : '';
-  const frontDash = isMesh ? [4, 3] : isRolling ? [2, 2] : undefined;
+  const shutterTag = isChimney
+    ? getCabinetChimneyStyle(cabinet) === 'T_SHAPE'
+      ? 'CHIMNEY-T'
+      : 'CHIMNEY-C'
+    : isOpenShelf
+    ? 'OPEN'
+    : isGlass
+    ? 'GLASS'
+    : isMesh
+    ? 'MESH'
+    : isRolling
+    ? 'ROLL'
+    : '';
+  const frontDash = isOpenShelf ? [6, 4] : isMesh ? [4, 3] : isRolling ? [2, 2] : undefined;
 
   return (
     <Group

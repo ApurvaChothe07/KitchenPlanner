@@ -1,6 +1,21 @@
 import React from 'react';
 import { Sliders, Trash2, RotateCw, AlertTriangle, Layers, Copy, Palette, Check } from 'lucide-react';
-import { CABINET_COLOR_PALETTE, isLightColor } from '../../utils/coordinates';
+import {
+  CABINET_COLOR_PALETTE,
+  CABINET_HANDLE_TYPES,
+  isLightColor,
+  isTallCabinetType,
+  isGlassDoorCabinet,
+  isRollingShutterCabinet,
+  isOpenShelfCabinet,
+  getCabinetHandleType,
+  withCabinetHandleType,
+  getCabinetShelfConfig,
+  withCabinetShelfConfig,
+  isChimneyWallCabinet,
+  getCabinetChimneyStyle,
+  withCabinetChimneyStyle
+} from '../../utils/coordinates';
 
 export const CabinetInspectorPanel = ({
   cabinet,
@@ -9,7 +24,8 @@ export const CabinetInspectorPanel = ({
   onDeleteCabinet,
   onDuplicateCabinet,
   onDeselect,
-  onApplyColorToType
+  onApplyColorToType,
+  onApplyHandleToAll
 }) => {
   if (!cabinet) {
     return (
@@ -299,8 +315,175 @@ export const CabinetInspectorPanel = ({
                 <option value="GLASS">Fluted / Toughened Glass Door</option>
                 <option value="MESH_DRAWER">Mesh Drawer / Wire Basket Front</option>
                 <option value="ROLLING_SHUTTER">Rolling Tambour Shutter</option>
+                <option value="OPEN_SHELF">Open Shelving (Without Door)</option>
               </select>
             </div>
+
+            {/* Quick Doorless Toggle for Tall Units */}
+            {isTallCabinetType(cabinet.cabinetType) && (
+              <label className="flex items-center justify-between bg-slate-800/70 border border-slate-700/80 rounded px-2.5 py-1.5 cursor-pointer">
+                <span className="text-[11px] text-slate-200 font-medium">
+                  Tall Unit Without Door (Open Shelves)
+                </span>
+                <input
+                  type="checkbox"
+                  checked={isOpenShelfCabinet(cabinet)}
+                  onChange={(e) =>
+                    handleStringChange(
+                      'shutterMaterial',
+                      e.target.checked ? 'OPEN_SHELF' : 'ACRYLIC'
+                    )
+                  }
+                  className="rounded border-slate-600 bg-slate-900 text-amber-500 focus:ring-amber-500"
+                />
+              </label>
+            )}
+
+            {/* Adjustable Shelf Count & Size (Open / Glass / Tall Units) */}
+            {(isOpenShelfCabinet(cabinet) ||
+              isGlassDoorCabinet(cabinet) ||
+              isTallCabinetType(cabinet.cabinetType)) &&
+              !isChimneyWallCabinet(cabinet) &&
+              (() => {
+                const shelfCfg = getCabinetShelfConfig(cabinet);
+                const maxDepthMm = Math.max(200, (cabinet.depthMm || 600) - 10);
+                return (
+                  <div className="bg-slate-800/50 border border-slate-700/80 rounded-lg p-2.5 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-300">
+                        Shelf Count & Size
+                      </span>
+                      <span className="text-[10px] font-mono text-slate-400">
+                        ~{shelfCfg.spacingMm} mm gap
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">Shelves</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={10}
+                          value={shelfCfg.shelfCount}
+                          onChange={(e) =>
+                            onUpdateCabinet(
+                              withCabinetShelfConfig(cabinet, { shelfCount: e.target.value })
+                            )
+                          }
+                          className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono focus:border-brand-500 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">Thick (mm)</label>
+                        <input
+                          type="number"
+                          min={10}
+                          max={60}
+                          step={2}
+                          value={shelfCfg.shelfThicknessMm}
+                          onChange={(e) =>
+                            onUpdateCabinet(
+                              withCabinetShelfConfig(cabinet, { shelfThicknessMm: e.target.value })
+                            )
+                          }
+                          className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono focus:border-brand-500 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">Depth (mm)</label>
+                        <input
+                          type="number"
+                          min={150}
+                          max={maxDepthMm}
+                          step={25}
+                          value={shelfCfg.shelfDepthMm}
+                          onChange={(e) =>
+                            onUpdateCabinet(
+                              withCabinetShelfConfig(cabinet, { shelfDepthMm: e.target.value })
+                            )
+                          }
+                          className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono focus:border-brand-500 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+            {/* Handle Style Selector (G-Profile, Top-Edge, Slim Handle) */}
+            {!isOpenShelfCabinet(cabinet) &&
+              !isRollingShutterCabinet(cabinet) &&
+              !isChimneyWallCabinet(cabinet) &&
+              (() => {
+                const currentHandle = getCabinetHandleType(cabinet);
+                return (
+                  <div className="bg-slate-800/50 border border-slate-700/80 rounded-lg p-2.5 space-y-2">
+                    <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-300">
+                      Handle Profile
+                    </span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {CABINET_HANDLE_TYPES.map((h) => {
+                        const active = currentHandle === h.id;
+                        return (
+                          <button
+                            key={h.id}
+                            type="button"
+                            title={h.desc}
+                            onClick={() => onUpdateCabinet(withCabinetHandleType(cabinet, h.id))}
+                            className={`px-1.5 py-1.5 rounded border text-[10px] font-medium transition ${
+                              active
+                                ? 'bg-brand-600/30 border-brand-400 text-brand-200'
+                                : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            {h.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {onApplyHandleToAll && (
+                      <button
+                        type="button"
+                        onClick={() => onApplyHandleToAll(currentHandle)}
+                        className="w-full text-[10px] bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white py-1 px-2 rounded transition"
+                      >
+                        Apply {CABINET_HANDLE_TYPES.find((h) => h.id === currentHandle)?.label} to all cabinets
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
+
+            {/* Chimney Shape Selector for Wall Chimney Hoods & Hob Units */}
+            {(isChimneyWallCabinet(cabinet) || cabinet.cabinetType === 'HOB_BASE') && (
+              <div className="bg-slate-800/50 border border-slate-700/80 rounded-lg p-2.5 space-y-1.5">
+                <span className="block text-[10px] font-semibold uppercase tracking-wide text-sky-300">
+                  Chimney Shape
+                </span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    { id: 'CURVED', label: 'Curve' },
+                    { id: 'T_SHAPE', label: 'T-Shape' }
+                  ].map((opt) => {
+                    const active = getCabinetChimneyStyle(cabinet) === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => onUpdateCabinet(withCabinetChimneyStyle(cabinet, opt.id))}
+                        className={`px-2 py-1.5 rounded border text-[11px] font-medium transition ${
+                          active
+                            ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                            : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="text-[10px] text-slate-400 block mb-0.5">Notes</label>
