@@ -1,4 +1,4 @@
-import React, { useRef, useMemo, useEffect, forwardRef, useImperativeHandle } from 'react';
+import React, { useRef, useMemo, useEffect, useState, forwardRef, useImperativeHandle } from 'react';
 import * as THREE from 'three';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, ContactShadows } from '@react-three/drei';
@@ -22,6 +22,9 @@ import { getFloorTileTexture, getTerrazzoTexture, getMarbleTexture, getGraniteTe
 export const RealisticScene3D = forwardRef(({
   design,
   environmentMode = 'ROOM_PHOTO', // 'ROOM_PHOTO' | 'ARCHITECTURAL_STUDIO'
+  uploadedSitePhoto = null,
+  sitePhotoProjection = 'BACK_WALL', // 'BACK_WALL' | 'ALL_WALLS'
+  showBacksplashOnSitePhoto = false,
   finishStyle = 'CUSTOM',
   countertopStyle = 'TERRAZZO',
   lightingPreset = 'WARM_EVENING',
@@ -71,6 +74,57 @@ export const RealisticScene3D = forwardRef(({
       computeStudioApplianceLayout(design, studioAppliances, includeAppliances, applianceOptions),
     [design, studioAppliances, includeAppliances, applianceOptions]
   );
+
+  // Load uploaded site photo as a real 3D sRGB texture for 3D Architectural Room walls
+  const [sitePhotoTexture, setSitePhotoTexture] = useState(null);
+  useEffect(() => {
+    if (!uploadedSitePhoto) {
+      setSitePhotoTexture(null);
+      return;
+    }
+
+    let cancelled = false;
+    let activeTex = null;
+    const loader = new THREE.TextureLoader();
+
+    loader.load(
+      uploadedSitePhoto,
+      (tex) => {
+        if (cancelled) {
+          tex.dispose();
+          return;
+        }
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const imgW = tex.image?.width || 16;
+        const imgH = tex.image?.height || 9;
+        const wallAspect = (roomWm + 0.2) / Math.max(1, roomHm);
+        const imgAspect = imgW / Math.max(1, imgH);
+
+        // Preserve photo proportions ("cover" fit) across 3D wall dimensions
+        if (imgAspect > wallAspect) {
+          const rx = wallAspect / imgAspect;
+          tex.repeat.set(rx, 1);
+          tex.offset.set((1 - rx) / 2, 0);
+        } else {
+          const ry = imgAspect / wallAspect;
+          tex.repeat.set(1, ry);
+          tex.offset.set(0, (1 - ry) / 2);
+        }
+        tex.needsUpdate = true;
+        activeTex = tex;
+        setSitePhotoTexture(tex);
+      },
+      undefined,
+      (err) => {
+        console.error('Failed to load site photo texture into 3D Architectural Room:', err);
+      }
+    );
+
+    return () => {
+      cancelled = true;
+      if (activeTex) activeTex.dispose();
+    };
+  }, [uploadedSitePhoto, roomWm, roomHm]);
 
   // Resolve Architectural Materials
   const floorMap = useMemo(() => getFloorTileTexture(), []);
@@ -338,8 +392,8 @@ export const RealisticScene3D = forwardRef(({
           }
         })}
 
-        {/* Backsplash Panel along active walls (Height 600mm between counter & wall units) */}
-        {hasBackWall && (
+        {/* Backsplash Panel along active walls (hidden over site photo unless enabled) */}
+        {(!sitePhotoTexture || showBacksplashOnSitePhoto) && hasBackWall && (
           <mesh
             position={[0, 0.86 + 0.3, -roomLm / 2 + 0.005]}
             receiveShadow
@@ -354,27 +408,28 @@ export const RealisticScene3D = forwardRef(({
           </mesh>
         )}
 
-        {hasLeftWall && (
-          <mesh
-            position={[-roomWm / 2 + 0.005, 0.86 + 0.3, 0]}
-            rotation={[0, Math.PI / 2, 0]}
-            receiveShadow
-          >
-            <planeGeometry args={[roomLm, 0.6]} />
-            <meshStandardMaterial
-              map={backsplashMap}
-              color={countertopStyle === 'BLACK_GRANITE' ? '#111827' : '#ffffff'}
-              roughness={0.2}
-              metalness={0.1}
-            />
-          </mesh>
-        )}
+        {(!sitePhotoTexture || showBacksplashOnSitePhoto || sitePhotoProjection !== 'ALL_WALLS') &&
+          hasLeftWall && (
+            <mesh
+              position={[-roomWm / 2 + 0.005, 0.86 + 0.3, 0]}
+              rotation={[0, Math.PI / 2, 0]}
+              receiveShadow
+            >
+              <planeGeometry args={[roomLm, 0.6]} />
+              <meshStandardMaterial
+                map={backsplashMap}
+                color={countertopStyle === 'BLACK_GRANITE' ? '#111827' : '#ffffff'}
+                roughness={0.2}
+                metalness={0.1}
+              />
+            </mesh>
+          )}
 
         {/* ============================================================ */}
         {/* 3. ARCHITECTURAL ENCLOSURE OR AR SHADOW CATCHER             */}
         {/* ============================================================ */}
         {isFullRoom ? (
-          /* FULL ARCHITECTURAL 3D STUDIO (Ceiling, Floor Tiles, Real Walls) */
+          /* FULL ARCHITECTURAL 3D STUDIO (Ceiling, Floor Tiles, Site/Architectural Walls) */
           <group>
             {/* Polished Floor Tiles */}
             <mesh position={[0, -0.002, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
@@ -399,28 +454,75 @@ export const RealisticScene3D = forwardRef(({
               </mesh>
             ))}
 
-            {/* Clean Architectural Back Wall */}
-            {hasBackWall && (
-              <mesh position={[0, roomHm / 2, -roomLm / 2 - 0.05]} receiveShadow>
-                <boxGeometry args={[roomWm + 0.2, roomHm, 0.1]} />
-                <meshStandardMaterial color="#f1f5f9" roughness={0.9} />
-              </mesh>
+            {/* Back Wall (Always rendered when a site photo is uploaded, even in Parallel/Island views) */}
+            {(hasBackWall || Boolean(sitePhotoTexture)) && (
+              <group>
+                <mesh position={[0, roomHm / 2, -roomLm / 2 - 0.05]} receiveShadow>
+                  <boxGeometry args={[roomWm + 0.2, roomHm, 0.1]} />
+                  <meshStandardMaterial color="#f1f5f9" roughness={0.9} />
+                </mesh>
+                {sitePhotoTexture && (
+                  <mesh position={[0, roomHm / 2, -roomLm / 2 + 0.002]} receiveShadow>
+                    <planeGeometry args={[roomWm + 0.2, roomHm]} />
+                    <meshStandardMaterial
+                      map={sitePhotoTexture}
+                      color="#ffffff"
+                      roughness={0.85}
+                      metalness={0.02}
+                    />
+                  </mesh>
+                )}
+              </group>
             )}
 
-            {/* Clean Architectural Left Wall */}
-            {hasLeftWall && (
-              <mesh position={[-roomWm / 2 - 0.05, roomHm / 2, 0]} receiveShadow>
-                <boxGeometry args={[0.1, roomHm, roomLm + 0.2]} />
-                <meshStandardMaterial color="#f1f5f9" roughness={0.9} />
-              </mesh>
+            {/* Left Wall (Reflects uploaded site photo when sitePhotoProjection === 'ALL_WALLS') */}
+            {(hasLeftWall || (Boolean(sitePhotoTexture) && sitePhotoProjection === 'ALL_WALLS')) && (
+              <group>
+                <mesh position={[-roomWm / 2 - 0.05, roomHm / 2, 0]} receiveShadow>
+                  <boxGeometry args={[0.1, roomHm, roomLm + 0.2]} />
+                  <meshStandardMaterial color="#f1f5f9" roughness={0.9} />
+                </mesh>
+                {sitePhotoTexture && sitePhotoProjection === 'ALL_WALLS' && (
+                  <mesh
+                    position={[-roomWm / 2 + 0.002, roomHm / 2, 0]}
+                    rotation={[0, Math.PI / 2, 0]}
+                    receiveShadow
+                  >
+                    <planeGeometry args={[roomLm + 0.2, roomHm]} />
+                    <meshStandardMaterial
+                      map={sitePhotoTexture}
+                      color="#ffffff"
+                      roughness={0.85}
+                      metalness={0.02}
+                    />
+                  </mesh>
+                )}
+              </group>
             )}
 
-            {/* Clean Architectural Right Wall */}
-            {hasRightWall && (
-              <mesh position={[roomWm / 2 + 0.05, roomHm / 2, 0]} receiveShadow>
-                <boxGeometry args={[0.1, roomHm, roomLm + 0.2]} />
-                <meshStandardMaterial color="#f1f5f9" roughness={0.9} />
-              </mesh>
+            {/* Right Wall (Reflects uploaded site photo when sitePhotoProjection === 'ALL_WALLS') */}
+            {(hasRightWall || (Boolean(sitePhotoTexture) && sitePhotoProjection === 'ALL_WALLS')) && (
+              <group>
+                <mesh position={[roomWm / 2 + 0.05, roomHm / 2, 0]} receiveShadow>
+                  <boxGeometry args={[0.1, roomHm, roomLm + 0.2]} />
+                  <meshStandardMaterial color="#f1f5f9" roughness={0.9} />
+                </mesh>
+                {sitePhotoTexture && sitePhotoProjection === 'ALL_WALLS' && (
+                  <mesh
+                    position={[roomWm / 2 - 0.002, roomHm / 2, 0]}
+                    rotation={[0, -Math.PI / 2, 0]}
+                    receiveShadow
+                  >
+                    <planeGeometry args={[roomLm + 0.2, roomHm]} />
+                    <meshStandardMaterial
+                      map={sitePhotoTexture}
+                      color="#ffffff"
+                      roughness={0.85}
+                      metalness={0.02}
+                    />
+                  </mesh>
+                )}
+              </group>
             )}
           </group>
         ) : (

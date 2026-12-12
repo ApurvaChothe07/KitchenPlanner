@@ -67,6 +67,8 @@ export const RealisticVisualizer = ({
   // Site Photo State
   const [uploadedSitePhoto, setUploadedSitePhoto] = useState(null);
   const [sitePhotoName, setSitePhotoName] = useState('');
+  const [sitePhotoProjection, setSitePhotoProjection] = useState('BACK_WALL'); // 'BACK_WALL' | 'ALL_WALLS'
+  const [showBacksplashOnSitePhoto, setShowBacksplashOnSitePhoto] = useState(false);
 
   // Studio Display Mode: defaults to full 3D Architectural Room
   const [environmentMode, setEnvironmentMode] = useState('ARCHITECTURAL_STUDIO'); // 'ARCHITECTURAL_STUDIO' | 'ROOM_PHOTO'
@@ -132,7 +134,7 @@ export const RealisticVisualizer = ({
     return Array.from(map.entries()).map(([color, count]) => ({ color, count }));
   }, [design.cabinets]);
 
-  // Handle Photo Upload
+  // Handle Photo Upload (reflects inside 3D Architectural Room immediately OR In-Place Room Photo)
   const handlePhotoUpload = (e) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -140,10 +142,10 @@ export const RealisticVisualizer = ({
       reader.onload = (event) => {
         setUploadedSitePhoto(event.target.result);
         setSitePhotoName(file.name);
-        setEnvironmentMode('ROOM_PHOTO');
       };
       reader.readAsDataURL(file);
     }
+    e.target.value = '';
   };
 
   // Draggable Before/After Split Slider with smooth pointer capture
@@ -356,6 +358,42 @@ export const RealisticVisualizer = ({
                 <div className="p-1.5 bg-slate-800/90 text-[10px] text-slate-300 truncate">
                   {sitePhotoName || 'Custom site photo loaded'}
                 </div>
+              </div>
+            )}
+
+            {uploadedSitePhoto && environmentMode === 'ARCHITECTURAL_STUDIO' && (
+              <div className="mt-2 rounded-lg bg-slate-800/60 border border-slate-700/80 p-2 space-y-1.5">
+                <span className="block text-[10px] uppercase tracking-wider font-semibold text-emerald-300">
+                  3D Room Site Reflection
+                </span>
+                <div className="grid grid-cols-2 gap-1">
+                  {[
+                    { id: 'BACK_WALL', label: 'Back Wall' },
+                    { id: 'ALL_WALLS', label: 'Wrap 3 Walls' }
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setSitePhotoProjection(opt.id)}
+                      className={`px-2 py-1 rounded border text-[10px] font-medium transition ${
+                        sitePhotoProjection === opt.id
+                          ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-200'
+                          : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                <label className="flex items-center space-x-2 text-[10px] text-slate-300 cursor-pointer pt-0.5">
+                  <input
+                    type="checkbox"
+                    checked={showBacksplashOnSitePhoto}
+                    onChange={(e) => setShowBacksplashOnSitePhoto(e.target.checked)}
+                    className="rounded border-slate-700 bg-slate-900 text-amber-500"
+                  />
+                  <span>Overlay stone backsplash strip</span>
+                </label>
               </div>
             )}
           </div>
@@ -1084,6 +1122,9 @@ export const RealisticVisualizer = ({
                 ref={sceneRef}
                 design={design}
                 environmentMode={environmentMode}
+                uploadedSitePhoto={uploadedSitePhoto}
+                sitePhotoProjection={sitePhotoProjection}
+                showBacksplashOnSitePhoto={showBacksplashOnSitePhoto}
                 finishStyle={finishStyle}
                 countertopStyle={countertopStyle}
                 lightingPreset={lightingPreset}
