@@ -1,0 +1,36 @@
+# Multi-stage Dockerfile for Vercel Container Runtime (Spring Boot 3 + Java 21)
+# ==============================================================================
+# Stage 1: Build stage
+# ==============================================================================
+FROM eclipse-temurin:21-jdk-alpine AS builder
+WORKDIR /workspace
+
+RUN apk add --no-cache bash
+
+COPY .mvn .mvn
+COPY mvnw pom.xml ./
+RUN chmod +x mvnw && ./mvnw dependency:go-offline -B || true
+
+COPY src src
+RUN ./mvnw clean package -DskipTests -B
+
+# ==============================================================================
+# Stage 2: Fast-boot serverless JRE runtime stage for Vercel Functions
+# ==============================================================================
+FROM eclipse-temurin:21-jre-alpine AS runtime
+WORKDIR /app
+
+RUN addgroup -S spring && adduser -S spring -G spring
+
+COPY --from=builder /workspace/target/*.jar app.jar
+RUN chown spring:spring app.jar
+
+USER spring:spring
+
+# Vercel Container Runtime routes traffic to port 80 by default (or $PORT)
+EXPOSE 80
+
+ENV SPRING_PROFILES_ACTIVE=prod \
+    JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Djava.security.egd=file:/dev/./urandom"
+
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -Dserver.port=${PORT:-80} -jar app.jar"]
