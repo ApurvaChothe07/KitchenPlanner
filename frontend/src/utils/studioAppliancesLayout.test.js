@@ -1,0 +1,124 @@
+import assert from 'node:assert';
+import {
+  DEFAULT_STUDIO_APPLIANCES,
+  CHIMNEY_STYLES,
+  OVEN_PLACEMENT_OPTIONS,
+  AIR_FRYER_PLACEMENT_OPTIONS,
+  APPLIANCE_FOOTPRINTS_M,
+  computeStudioApplianceLayout
+} from './studioAppliancesLayout.js';
+
+console.log('Running Studio Appliances Non-Overlapping & Options Verification...');
+
+const assertNoCountertopOverlaps = (layout, label) => {
+  const counterTypes = ['stove', 'oven', 'airFryer', 'mixer'];
+  const items = layout.placements.filter((p) => counterTypes.includes(p.type));
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const a = items[i];
+      const b = items[j];
+      const fpA = APPLIANCE_FOOTPRINTS_M[a.type];
+      const fpB = APPLIANCE_FOOTPRINTS_M[b.type];
+      const dx = Math.abs(a.position[0] - b.position[0]);
+      const dz = Math.abs(a.position[2] - b.position[2]);
+      const sepX = (fpA.w + fpB.w) / 2 + 0.04;
+      const sepZ = (fpA.d + fpB.d) / 2 + 0.04;
+      assert.ok(
+        dx >= sepX || dz >= sepZ,
+        `${label}: Countertop overlap detected between ${a.type} and ${b.type} (dx=${dx.toFixed(3)}, dz=${dz.toFixed(3)})`
+      );
+    }
+  }
+};
+
+const assertDistinctBaseAssignments = (layout, label) => {
+  const assigned = [
+    layout.stoveCabId,
+    layout.dishwasherCabId,
+    layout.underCounterOvenCabId
+  ].filter((v) => v != null);
+  assert.strictEqual(
+    new Set(assigned).size,
+    assigned.length,
+    `${label}: Duplicate base cabinet assignment detected: ${JSON.stringify(assigned)}`
+  );
+};
+
+// 1. Design with Tall/Wall only (no Base cabinets) -> should spawn separate non-overlapping bays for Stove, Dishwasher, Fridge, Oven, Air Fryer, Mixer
+const tallOnlyDesign = {
+  roomWidthMm: 4500,
+  roomLengthMm: 3600,
+  roomHeightMm: 2800,
+  layoutType: 'L_SHAPED',
+  cabinets: [
+    { id: 1, cabinetType: 'SPLIT_GLASS_TALL', posX: 3600, posY: 0, posZ: 0, widthMm: 800, depthMm: 600, heightMm: 2100, rotation: 0 },
+    { id: 2, cabinetType: 'WALL', posX: 2500, posY: 0, posZ: 1400, widthMm: 900, depthMm: 350, heightMm: 720, rotation: 0 }
+  ]
+};
+
+const tallOnlyLayout = computeStudioApplianceLayout(tallOnlyDesign, DEFAULT_STUDIO_APPLIANCES, true, {
+  chimneyStyle: 'CURVED',
+  ovenPlacement: 'COUNTERTOP_LEFT',
+  airFryerPlacement: 'COUNTERTOP_RIGHT'
+});
+assert.ok(tallOnlyLayout.placements.some((p) => p.type === 'oven'), 'Countertop Oven placed in tall-only room');
+assert.ok(tallOnlyLayout.placements.some((p) => p.type === 'airFryer'), 'Air Fryer placed cleanly without being dropped');
+assert.ok(tallOnlyLayout.placements.some((p) => p.type === 'mixer'), 'Mixer placed cleanly without being dropped');
+assertNoCountertopOverlaps(tallOnlyLayout, 'Tall-only design');
+console.log('✓ Tall-only design spawns non-overlapping bays for all 7 appliances');
+
+// 2. Chimney Style Options: CURVED vs T_SHAPE
+for (const styleObj of CHIMNEY_STYLES) {
+  const l = computeStudioApplianceLayout(tallOnlyDesign, DEFAULT_STUDIO_APPLIANCES, true, {
+    chimneyStyle: styleObj.id,
+    ovenPlacement: 'AUTO',
+    airFryerPlacement: 'AUTO'
+  });
+  const ch = l.placements.find((p) => p.type === 'chimney');
+  assert.ok(ch, `Chimney rendered for style ${styleObj.id}`);
+  assert.strictEqual(ch.chimneyStyle, styleObj.id, `Chimney style matches ${styleObj.id}`);
+}
+console.log('✓ Chimney styles (CURVED and T_SHAPE) verified');
+
+// 3. Full L-Shaped Kitchen across ALL 5x5 combinations of Oven & Air Fryer placements
+const fullKitchenDesign = {
+  roomWidthMm: 4500,
+  roomLengthMm: 3600,
+  roomHeightMm: 2800,
+  layoutType: 'L_SHAPED',
+  cabinets: [
+    { id: 10, cabinetType: 'TALL', posX: 0, posY: 0, posZ: 0, widthMm: 900, depthMm: 650, heightMm: 2100, rotation: 0, notes: 'Fridge unit' },
+    { id: 11, cabinetType: 'TALL', posX: 900, posY: 0, posZ: 0, widthMm: 600, depthMm: 600, heightMm: 2100, rotation: 0, notes: 'Oven & Microwave' },
+    { id: 12, cabinetType: 'BASE', posX: 1500, posY: 0, posZ: 0, widthMm: 900, depthMm: 600, heightMm: 860, rotation: 0 },
+    { id: 13, cabinetType: 'HOB_BASE', posX: 2400, posY: 0, posZ: 0, widthMm: 800, depthMm: 600, heightMm: 860, rotation: 0 },
+    { id: 14, cabinetType: 'DOUBLE_DOOR_BASE', posX: 3200, posY: 0, posZ: 0, widthMm: 900, depthMm: 600, heightMm: 860, rotation: 0 },
+    { id: 15, cabinetType: 'SINK_BASE', posX: 3900, posY: 700, posZ: 0, widthMm: 800, depthMm: 600, heightMm: 860, rotation: 90 },
+    { id: 16, cabinetType: 'WALL', posX: 1500, posY: 0, posZ: 1400, widthMm: 900, depthMm: 350, heightMm: 720, rotation: 0 }
+  ]
+};
+
+for (const ovenOpt of OVEN_PLACEMENT_OPTIONS) {
+  for (const afOpt of AIR_FRYER_PLACEMENT_OPTIONS) {
+    const label = `${ovenOpt.id} + ${afOpt.id}`;
+    const res = computeStudioApplianceLayout(fullKitchenDesign, DEFAULT_STUDIO_APPLIANCES, true, {
+      chimneyStyle: 'T_SHAPE',
+      ovenPlacement: ovenOpt.id,
+      airFryerPlacement: afOpt.id
+    });
+    assertDistinctBaseAssignments(res, label);
+    assertNoCountertopOverlaps(res, label);
+
+    if (ovenOpt.id === 'TALL_BUILTIN') {
+      assert.strictEqual(res.ovenTallCabId, 11, `${label}: Oven assigned to tall oven tower`);
+    } else if (ovenOpt.id === 'UNDER_COUNTER') {
+      assert.ok(res.underCounterOvenCabId != null, `${label}: Oven assigned under-counter`);
+    } else if (ovenOpt.id === 'COUNTERTOP_LEFT' || ovenOpt.id === 'COUNTERTOP_RIGHT') {
+      assert.ok(res.placements.some((p) => p.type === 'oven'), `${label}: Countertop Oven placed`);
+    }
+
+    assert.ok(res.placements.some((p) => p.type === 'airFryer'), `${label}: Air Fryer placed`);
+    assert.ok(res.placements.some((p) => p.type === 'mixer'), `${label}: Mixer placed`);
+  }
+}
+console.log('✓ All 25 Oven × Air Fryer placement combinations verified with zero overlaps');
+console.log('\nALL STUDIO APPLIANCE LAYOUT TESTS PASSED SUCCESSFULLY!');

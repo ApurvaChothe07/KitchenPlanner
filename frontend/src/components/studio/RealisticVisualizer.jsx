@@ -19,7 +19,14 @@ import {
   ArrowLeft
 } from 'lucide-react';
 import { RealisticScene3D } from './RealisticScene3D';
-import { DEFAULT_STUDIO_APPLIANCES, STUDIO_APPLIANCE_ITEMS } from './StudioAppliances';
+import {
+  DEFAULT_STUDIO_APPLIANCES,
+  STUDIO_APPLIANCE_ITEMS,
+  CHIMNEY_STYLES,
+  OVEN_PLACEMENT_OPTIONS,
+  AIR_FRYER_PLACEMENT_OPTIONS,
+  DEFAULT_APPLIANCE_OPTIONS
+} from './StudioAppliances';
 import {
   CABINET_COLOR_PALETTE,
   isLightColor,
@@ -61,6 +68,7 @@ export const RealisticVisualizer = ({
   const [lightingPreset, setLightingPreset] = useState('WARM_EVENING'); // 'WARM_EVENING' | 'BRIGHT_DAYLIGHT' | 'STUDIO_CLEAN'
   const [includeAppliances, setIncludeAppliances] = useState(true);
   const [studioAppliances, setStudioAppliances] = useState(DEFAULT_STUDIO_APPLIANCES);
+  const [applianceOptions, setApplianceOptions] = useState(DEFAULT_APPLIANCE_OPTIONS);
   const [enableGlassShowcase, setEnableGlassShowcase] = useState(false);
 
   const toggleStudioAppliance = (applianceId) => {
@@ -739,6 +747,84 @@ export const RealisticVisualizer = ({
                       );
                     })}
                   </div>
+
+                  {/* Chimney Shape Selector (Curve vs T-Shape) */}
+                  {studioAppliances.chimney && (
+                    <div className="pt-1 border-t border-slate-700/60 space-y-1">
+                      <span className="block text-[10px] uppercase tracking-wider font-semibold text-slate-400">
+                        Chimney Shape
+                      </span>
+                      <div className="grid grid-cols-2 gap-1">
+                        {CHIMNEY_STYLES.map((cs) => {
+                          const active = applianceOptions.chimneyStyle === cs.id;
+                          return (
+                            <button
+                              key={cs.id}
+                              type="button"
+                              title={cs.desc}
+                              onClick={() =>
+                                setApplianceOptions((prev) => ({ ...prev, chimneyStyle: cs.id }))
+                              }
+                              className={`px-2 py-1 rounded border text-[10px] font-medium transition-colors ${
+                                active
+                                  ? 'bg-sky-500/20 border-sky-400/70 text-sky-200'
+                                  : 'bg-slate-900/60 border-slate-700/60 text-slate-400 hover:text-slate-200'
+                              }`}
+                            >
+                              {cs.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Independent Oven Placement Selector */}
+                  {studioAppliances.oven && (
+                    <div className="pt-1 border-t border-slate-700/60 space-y-1">
+                      <label className="block text-[10px] uppercase tracking-wider font-semibold text-slate-400">
+                        Oven Placement
+                      </label>
+                      <select
+                        value={applianceOptions.ovenPlacement}
+                        onChange={(e) =>
+                          setApplianceOptions((prev) => ({ ...prev, ovenPlacement: e.target.value }))
+                        }
+                        className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-200 outline-none focus:border-amber-500"
+                      >
+                        {OVEN_PLACEMENT_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {/* Independent Air Fryer Placement Selector */}
+                  {studioAppliances.airFryer && (
+                    <div className="pt-1 border-t border-slate-700/60 space-y-1">
+                      <label className="block text-[10px] uppercase tracking-wider font-semibold text-slate-400">
+                        Air Fryer Placement
+                      </label>
+                      <select
+                        value={applianceOptions.airFryerPlacement}
+                        onChange={(e) =>
+                          setApplianceOptions((prev) => ({
+                            ...prev,
+                            airFryerPlacement: e.target.value
+                          }))
+                        }
+                        className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-200 outline-none focus:border-amber-500"
+                      >
+                        {AIR_FRYER_PLACEMENT_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -825,6 +911,7 @@ export const RealisticVisualizer = ({
                 lightingPreset={lightingPreset}
                 includeAppliances={includeAppliances}
                 studioAppliances={studioAppliances}
+                applianceOptions={applianceOptions}
                 enableGlassShowcase={enableGlassShowcase}
                 cameraPreset={cameraPreset}
                 calibration={calibration}

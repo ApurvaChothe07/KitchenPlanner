@@ -6,9 +6,12 @@ import { RealisticCabinet3D } from './RealisticCabinet3D';
 import {
   computeStudioApplianceLayout,
   DEFAULT_STUDIO_APPLIANCES,
+  DEFAULT_APPLIANCE_OPTIONS,
   StoveAppliance,
   ChimneyAppliance,
   OvenAppliance,
+  BuiltInTallOvenModule,
+  BuiltInUnderCounterOvenModule,
   AirFryerAppliance,
   MixerAppliance,
   DishwasherAppliance,
@@ -24,6 +27,7 @@ export const RealisticScene3D = forwardRef(({
   lightingPreset = 'WARM_EVENING',
   includeAppliances = true,
   studioAppliances = DEFAULT_STUDIO_APPLIANCES,
+  applianceOptions = DEFAULT_APPLIANCE_OPTIONS,
   enableGlassShowcase = false,
   cameraPreset = 'FRONT', // 'FRONT' | 'CORRIDOR' | 'SHOWCASE' | 'ISO'
   calibration = { scale: 1, offsetX: 0, offsetY: 0, offsetZ: 0, rotationY: 0 },
@@ -62,8 +66,9 @@ export const RealisticScene3D = forwardRef(({
 
   // Compute non-overlapping Studio appliance placements & cabinet assignments
   const applianceLayout = useMemo(
-    () => computeStudioApplianceLayout(design, studioAppliances, includeAppliances),
-    [design, studioAppliances, includeAppliances]
+    () =>
+      computeStudioApplianceLayout(design, studioAppliances, includeAppliances, applianceOptions),
+    [design, studioAppliances, includeAppliances, applianceOptions]
   );
 
   // Resolve Architectural Materials
@@ -209,6 +214,9 @@ export const RealisticScene3D = forwardRef(({
             isStoveAssigned={applianceLayout.stoveCabId === cabinet.id}
             isDishwasherAssigned={applianceLayout.dishwasherCabId === cabinet.id}
             isBuiltInOvenAssigned={applianceLayout.ovenTallCabId === cabinet.id}
+            isUnderCounterOvenAssigned={applianceLayout.underCounterOvenCabId === cabinet.id}
+            isFridgeEnabled={Boolean(studioAppliances?.fridge)}
+            isChimneyEnabled={Boolean(studioAppliances?.chimney)}
             isSelected={selectedCabinetId === cabinet.id}
             onSelectCabinet={onSelectCabinet}
           />
@@ -253,9 +261,56 @@ export const RealisticScene3D = forwardRef(({
                   width={p.width}
                   roomHeightM={roomHm}
                   mountBaseY={p.mountBaseY}
+                  maxTopY={p.maxTopY}
+                  chimneyStyle={p.chimneyStyle || applianceOptions.chimneyStyle}
                   position={p.position}
                   rotationY={p.rotationY}
                 />
+              );
+            case 'tallOven':
+              return (
+                <group key={p.key} position={p.position} rotation={[0, p.rotationY || 0, 0]}>
+                  <mesh position={[0, -p.heightM / 2 + 0.05, -0.025]}>
+                    <boxGeometry args={[p.widthM - 0.02, 0.1, p.depthM - 0.05]} />
+                    <meshStandardMaterial color="#020617" roughness={0.9} />
+                  </mesh>
+                  <group position={[0, 0.05, 0]}>
+                    <BuiltInTallOvenModule
+                      width={p.widthM - 0.004}
+                      height={p.heightM - 0.1}
+                      depth={p.depthM}
+                      carcassColor="#334155"
+                      roughness={0.35}
+                    />
+                  </group>
+                </group>
+              );
+            case 'underCounterOvenBay':
+              return (
+                <group key={p.key} position={p.position} rotation={[0, p.rotationY || 0, 0]}>
+                  <mesh position={[0, -p.heightM / 2 + 0.05, -0.035]} castShadow receiveShadow>
+                    <boxGeometry args={[p.widthM - 0.01, 0.1, p.depthM - 0.07]} />
+                    <meshStandardMaterial color="#020617" roughness={0.9} />
+                  </mesh>
+                  <group position={[0, 0.03, 0]}>
+                    <BuiltInUnderCounterOvenModule
+                      width={p.widthM - 0.004}
+                      height={p.heightM - 0.14}
+                      depth={p.depthM}
+                      carcassColor="#334155"
+                      roughness={0.35}
+                    />
+                  </group>
+                  <mesh position={[0, p.heightM / 2 - 0.02, 0.015]} castShadow receiveShadow>
+                    <boxGeometry args={[p.widthM + 0.004, 0.04, p.depthM + 0.03]} />
+                    <meshStandardMaterial
+                      color={counterColor}
+                      map={backsplashMap}
+                      roughness={0.18}
+                      metalness={0.08}
+                    />
+                  </mesh>
+                </group>
               );
             case 'oven':
               return <OvenAppliance key={p.key} position={p.position} rotationY={p.rotationY} />;

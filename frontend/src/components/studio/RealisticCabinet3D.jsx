@@ -11,7 +11,12 @@ import { to3DCoordinates, getCornerWingDepthMm,
   isRollingShutterCabinet
 } from '../../utils/coordinates';
 import { SpecialtyCabinetBody } from '../canvas3d/SpecialCabinetCompartment';
-import { StoveAppliance, BuiltInTallOvenModule, DishwasherAppliance } from './StudioAppliances';
+import {
+  StoveAppliance,
+  BuiltInTallOvenModule,
+  BuiltInUnderCounterOvenModule,
+  DishwasherAppliance
+} from './StudioAppliances';
 import { getTerrazzoTexture, getMarbleTexture, getGraniteTexture } from '../../utils/realisticTextures';
 
 export const RealisticCabinet3D = ({
@@ -24,6 +29,9 @@ export const RealisticCabinet3D = ({
   isStoveAssigned = false,
   isDishwasherAssigned = false,
   isBuiltInOvenAssigned = false,
+  isUnderCounterOvenAssigned = false,
+  isFridgeEnabled = true,
+  isChimneyEnabled = true,
   enableGlassShowcase = false,
   isSelected = false,
   onSelectCabinet
@@ -116,6 +124,7 @@ export const RealisticCabinet3D = ({
   const isRefrigerator =
     cabinet.cabinetType === 'TALL' &&
     includeAppliances &&
+    isFridgeEnabled &&
     !isGlassShutter &&
     !isMeshDrawer &&
     !isRollingShutter &&
@@ -212,8 +221,18 @@ export const RealisticCabinet3D = ({
                 <meshStandardMaterial color="#020617" roughness={0.9} />
               </mesh>
 
-              {/* B. Base Carcass & Shutters (Transparent Glass / Mesh / Rolling vs Solid PBR Carcass) */}
-              {specialtyVariant ? (
+              {/* B. Base Carcass & Shutters (Under-Counter Oven / Specialty / Solid PBR Carcass) */}
+              {isUnderCounterOvenAssigned && includeAppliances ? (
+                <group position={[0, plinthHeight / 2 - countertopThickness / 2, 0]}>
+                  <BuiltInUnderCounterOvenModule
+                    width={widthM - 0.004}
+                    height={heightM - plinthHeight - countertopThickness}
+                    depth={depthM}
+                    carcassColor={shutterColor}
+                    roughness={physicalProps.roughness}
+                  />
+                </group>
+              ) : specialtyVariant ? (
                 <SpecialtyCabinetBody
                   variant={specialtyVariant}
                   width={widthM - 0.004}
@@ -375,7 +394,7 @@ export const RealisticCabinet3D = ({
           )}
 
           {/* G. STOVE / HOB UNIT: 4-Burner Glass Gas Stove */}
-          {(cabinet.cabinetType === 'HOB_BASE' || isStoveAssigned) && includeAppliances && (
+          {isStoveAssigned && includeAppliances && (
             <StoveAppliance
               width={Math.min(0.76, widthM * 0.84)}
               depth={Math.min(0.48, depthM * 0.78)}
@@ -479,8 +498,8 @@ export const RealisticCabinet3D = ({
             />
           </group>
 
-          {/* D. Integrated Chimney Extractor Hood for HOB Run */}
-          {cabinet.notes?.toLowerCase().includes('chimney') && includeAppliances && (
+          {/* D. Integrated Chimney Extractor Hood for HOB Run (hidden when dedicated Studio Chimney is active) */}
+          {cabinet.notes?.toLowerCase().includes('chimney') && includeAppliances && !isChimneyEnabled && (
             <group position={[0, -0.15, 0.04]}>
               <mesh castShadow>
                 <boxGeometry args={[widthM, 0.06, depthM + 0.12]} />
