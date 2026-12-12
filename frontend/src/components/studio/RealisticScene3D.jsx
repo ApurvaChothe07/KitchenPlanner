@@ -3,6 +3,17 @@ import * as THREE from 'three';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, ContactShadows } from '@react-three/drei';
 import { RealisticCabinet3D } from './RealisticCabinet3D';
+import {
+  computeStudioApplianceLayout,
+  DEFAULT_STUDIO_APPLIANCES,
+  StoveAppliance,
+  ChimneyAppliance,
+  OvenAppliance,
+  AirFryerAppliance,
+  MixerAppliance,
+  DishwasherAppliance,
+  FridgeAppliance
+} from './StudioAppliances';
 import { getFloorTileTexture, getTerrazzoTexture, getMarbleTexture, getGraniteTexture } from '../../utils/realisticTextures';
 
 export const RealisticScene3D = forwardRef(({
@@ -12,6 +23,7 @@ export const RealisticScene3D = forwardRef(({
   countertopStyle = 'TERRAZZO',
   lightingPreset = 'WARM_EVENING',
   includeAppliances = true,
+  studioAppliances = DEFAULT_STUDIO_APPLIANCES,
   enableGlassShowcase = false,
   cameraPreset = 'FRONT', // 'FRONT' | 'CORRIDOR' | 'SHOWCASE' | 'ISO'
   calibration = { scale: 1, offsetX: 0, offsetY: 0, offsetZ: 0, rotationY: 0 },
@@ -47,6 +59,12 @@ export const RealisticScene3D = forwardRef(({
       }
     }
   }));
+
+  // Compute non-overlapping Studio appliance placements & cabinet assignments
+  const applianceLayout = useMemo(
+    () => computeStudioApplianceLayout(design, studioAppliances, includeAppliances),
+    [design, studioAppliances, includeAppliances]
+  );
 
   // Resolve Architectural Materials
   const floorMap = useMemo(() => getFloorTileTexture(), []);
@@ -188,10 +206,79 @@ export const RealisticScene3D = forwardRef(({
             countertopStyle={countertopStyle}
             includeAppliances={includeAppliances}
             enableGlassShowcase={enableGlassShowcase}
+            isStoveAssigned={applianceLayout.stoveCabId === cabinet.id}
+            isDishwasherAssigned={applianceLayout.dishwasherCabId === cabinet.id}
+            isBuiltInOvenAssigned={applianceLayout.ovenTallCabId === cabinet.id}
             isSelected={selectedCabinetId === cabinet.id}
             onSelectCabinet={onSelectCabinet}
           />
         ))}
+
+        {/* Studio Appliances (Oven, Air Fryer, Dishwasher, Fridge, Stove, Chimney, Mixer) */}
+        {applianceLayout.placements.map((p) => {
+          const counterColor = countertopStyle === 'BLACK_GRANITE' ? '#111827' : '#ffffff';
+          switch (p.type) {
+            case 'counterBay':
+              return (
+                <group key={p.key} position={p.position} rotation={[0, p.rotationY || 0, 0]}>
+                  <mesh position={[0, -0.014, 0]} castShadow receiveShadow>
+                    <boxGeometry args={[p.widthM, p.heightM - 0.028, p.depthM]} />
+                    <meshStandardMaterial color="#334155" roughness={0.65} metalness={0.08} />
+                  </mesh>
+                  <mesh position={[0, p.heightM / 2 - 0.014, 0.008]} castShadow receiveShadow>
+                    <boxGeometry args={[p.widthM + 0.02, 0.028, p.depthM + 0.025]} />
+                    <meshStandardMaterial
+                      color={counterColor}
+                      map={backsplashMap}
+                      roughness={0.14}
+                      metalness={0.05}
+                    />
+                  </mesh>
+                </group>
+              );
+            case 'stove':
+              return (
+                <StoveAppliance
+                  key={p.key}
+                  width={p.widthM}
+                  depth={p.depthM}
+                  position={p.position}
+                  rotationY={p.rotationY}
+                />
+              );
+            case 'chimney':
+              return (
+                <ChimneyAppliance
+                  key={p.key}
+                  width={p.width}
+                  roomHeightM={roomHm}
+                  mountBaseY={p.mountBaseY}
+                  position={p.position}
+                  rotationY={p.rotationY}
+                />
+              );
+            case 'oven':
+              return <OvenAppliance key={p.key} position={p.position} rotationY={p.rotationY} />;
+            case 'airFryer':
+              return <AirFryerAppliance key={p.key} position={p.position} rotationY={p.rotationY} />;
+            case 'mixer':
+              return <MixerAppliance key={p.key} position={p.position} rotationY={p.rotationY} />;
+            case 'dishwasher':
+              return (
+                <DishwasherAppliance
+                  key={p.key}
+                  position={p.position}
+                  rotationY={p.rotationY}
+                  standalone={true}
+                  countertopColor={counterColor}
+                />
+              );
+            case 'fridge':
+              return <FridgeAppliance key={p.key} position={p.position} rotationY={p.rotationY} />;
+            default:
+              return null;
+          }
+        })}
 
         {/* Backsplash Panel along active walls (Height 600mm between counter & wall units) */}
         {hasBackWall && (

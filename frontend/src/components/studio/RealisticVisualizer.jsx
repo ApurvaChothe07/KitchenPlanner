@@ -19,6 +19,7 @@ import {
   ArrowLeft
 } from 'lucide-react';
 import { RealisticScene3D } from './RealisticScene3D';
+import { DEFAULT_STUDIO_APPLIANCES, STUDIO_APPLIANCE_ITEMS } from './StudioAppliances';
 import {
   CABINET_COLOR_PALETTE,
   isLightColor,
@@ -59,7 +60,15 @@ export const RealisticVisualizer = ({
   const [countertopStyle, setCountertopStyle] = useState('TERRAZZO'); // 'TERRAZZO' | 'WHITE_QUARTZ' | 'BLACK_GRANITE'
   const [lightingPreset, setLightingPreset] = useState('WARM_EVENING'); // 'WARM_EVENING' | 'BRIGHT_DAYLIGHT' | 'STUDIO_CLEAN'
   const [includeAppliances, setIncludeAppliances] = useState(true);
+  const [studioAppliances, setStudioAppliances] = useState(DEFAULT_STUDIO_APPLIANCES);
   const [enableGlassShowcase, setEnableGlassShowcase] = useState(false);
+
+  const toggleStudioAppliance = (applianceId) => {
+    setStudioAppliances((prev) => ({
+      ...prev,
+      [applianceId]: !prev[applianceId]
+    }));
+  };
 
   // Selected cabinet for live inspection / color tweaking inside studio
   const [selectedCabinetId, setSelectedCabinetId] = useState(null);
@@ -674,8 +683,64 @@ export const RealisticVisualizer = ({
                   onChange={(e) => setIncludeAppliances(e.target.checked)}
                   className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500"
                 />
-                <span className="text-[11px]">Include Refrigerator, Hob & Faucets</span>
+                <span className="text-[11px]">Include Studio Appliances</span>
               </label>
+
+              {includeAppliances && (
+                <div className="rounded-lg bg-slate-800/60 border border-slate-700/70 p-2 space-y-1.5">
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="uppercase tracking-wider font-semibold text-slate-400">
+                      Appliances ({STUDIO_APPLIANCE_ITEMS.filter((item) => studioAppliances[item.id]).length}/{STUDIO_APPLIANCE_ITEMS.length})
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStudioAppliances(
+                            STUDIO_APPLIANCE_ITEMS.reduce((acc, item) => ({ ...acc, [item.id]: true }), {})
+                          )
+                        }
+                        className="text-amber-400 hover:text-amber-300 font-medium"
+                      >
+                        All
+                      </button>
+                      <span className="text-slate-600">/</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStudioAppliances(
+                            STUDIO_APPLIANCE_ITEMS.reduce((acc, item) => ({ ...acc, [item.id]: false }), {})
+                          )
+                        }
+                        className="text-slate-400 hover:text-slate-200 font-medium"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1">
+                    {STUDIO_APPLIANCE_ITEMS.map((item) => {
+                      const enabled = Boolean(studioAppliances[item.id]);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          title={item.desc}
+                          onClick={() => toggleStudioAppliance(item.id)}
+                          className={`text-left px-2 py-1 rounded border text-[10px] font-medium transition-colors truncate ${
+                            enabled
+                              ? 'bg-amber-500/20 border-amber-500/60 text-amber-200'
+                              : 'bg-slate-900/60 border-slate-700/60 text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          {enabled ? '✓ ' : '+ '}
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <label className="flex items-center space-x-2 text-slate-300 cursor-pointer">
                 <input
@@ -759,6 +824,7 @@ export const RealisticVisualizer = ({
                 countertopStyle={countertopStyle}
                 lightingPreset={lightingPreset}
                 includeAppliances={includeAppliances}
+                studioAppliances={studioAppliances}
                 enableGlassShowcase={enableGlassShowcase}
                 cameraPreset={cameraPreset}
                 calibration={calibration}
