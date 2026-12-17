@@ -493,6 +493,8 @@ export const KitchenEditor = ({
       <QuotationsModal
         projectId={project?.id || design.project?.id}
         designId={design.id}
+        design={design}
+        project={project}
         isOpen={isQuotationsOpen}
         onClose={() => setIsQuotationsOpen(false)}
       />
