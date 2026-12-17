@@ -2,7 +2,12 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { projectService } from '../../services/projectService';
 import { designService } from '../../services/designService';
 import { authService } from '../../services/authService';
-import { Plus, FolderPlus, Trash2, Layout, User, LogOut, ArrowUpRight, ChefHat, RefreshCw, Sparkles } from 'lucide-react';
+import { Plus, FolderPlus, Trash2, Layout, User, LogOut, ArrowUpRight, ChefHat, RefreshCw, Sparkles, Download } from 'lucide-react';
+import {
+  buildBrowserTempCachePayload,
+  downloadJsonFile,
+  sanitizeFilenamePart
+} from '../../utils/tempDataExport';
 
 const getProjectsCacheKey = (email) => `kc_projects_cache:${(email || 'default').toLowerCase()}`;
 
@@ -207,6 +212,17 @@ export const ProjectDashboard = ({ onOpenEditor, onOpenAiAssistant }) => {
     }
   };
 
+  const handleDownloadTempCache = () => {
+    const cached = readProjectsCache(currentUser?.email);
+    const payload = buildBrowserTempCachePayload({
+      email: currentUser?.email,
+      fullName: currentUser?.fullName,
+      projectsCache: cached ?? projects
+    });
+    const filename = `${sanitizeFilenamePart(currentUser?.fullName || currentUser?.email, 'kitchencraft')}_temp_cache.json`;
+    downloadJsonFile(payload, filename);
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       {/* Top Navigation */}
@@ -257,13 +273,25 @@ export const ProjectDashboard = ({ onOpenEditor, onOpenAiAssistant }) => {
             </p>
           </div>
 
-          <button
-            onClick={() => setShowCreateModal(true)}
-            className="flex items-center space-x-2 bg-brand-600 hover:bg-brand-500 text-white px-4 py-2 rounded-xl text-sm font-medium shadow-lg transition"
-          >
-            <Plus className="w-4 h-4" />
-            <span>New Kitchen Project</span>
-          </button>
+          <div className="flex items-center space-x-2.5">
+            <button
+              type="button"
+              onClick={handleDownloadTempCache}
+              className="flex items-center space-x-1.5 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700 px-3.5 py-2 rounded-xl text-xs font-medium transition"
+              title="Download temporary browser session cache (JSON)"
+            >
+              <Download className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="hidden sm:inline">Download Temp Cache</span>
+            </button>
+
+            <button
+              onClick={() => setShowCreateModal(true)}
+              className="flex items-center space-x-2 bg-brand-600 hover:bg-brand-500 text-white px-4 py-2 rounded-xl text-sm font-medium shadow-lg transition"
+            >
+              <Plus className="w-4 h-4" />
+              <span>New Kitchen Project</span>
+            </button>
+          </div>
         </div>
 
         {/* Project Cards Grid */}

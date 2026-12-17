@@ -51,6 +51,13 @@ import {
   getRollingShutterColor,
   withRollingShutterColor
 } from '../../utils/coordinates';
+import {
+  buildStudioTempSessionPayload,
+  downloadJsonFile,
+  downloadSitePhoto,
+  parseStudioTempSessionPayload,
+  sanitizeFilenamePart
+} from '../../utils/tempDataExport';
 
 // Clean neutral empty room template for instant preview before uploading custom photo
 const DEFAULT_ROOM_TEMPLATE =
@@ -66,6 +73,8 @@ export const RealisticVisualizer = ({
   const sceneRef = useRef(null);
   const containerRef = useRef(null);
   const fileInputRef = useRef(null);
+  const sessionImportInputRef = useRef(null);
+  const [sessionNotice, setSessionNotice] = useState(null);
 
   // Site Photo State
   const [uploadedSitePhoto, setUploadedSitePhoto] = useState(null);
@@ -191,6 +200,99 @@ export const RealisticVisualizer = ({
     }
   };
 
+  const showTempNotice = (message, tone = 'success') => {
+    setSessionNotice({ message, tone });
+    setTimeout(() => {
+      setSessionNotice((prev) => (prev?.message === message ? null : prev));
+    }, 3500);
+  };
+
+  const handleDownloadSitePhoto = () => {
+    if (!uploadedSitePhoto) return;
+    downloadSitePhoto({
+      dataUrl: uploadedSitePhoto,
+      fileName: sitePhotoName,
+      projectName: project?.name
+    });
+    showTempNotice('Site photo downloaded');
+  };
+
+  const handleDownloadTempStudioData = () => {
+    const payload = buildStudioTempSessionPayload({
+      project,
+      design,
+      studioState: {
+        uploadedSitePhoto,
+        sitePhotoName,
+        sitePhotoProjection,
+        showBacksplashOnSitePhoto,
+        environmentMode,
+        viewMode,
+        sliderPosition,
+        cameraPreset,
+        finishStyle,
+        countertopStyle,
+        lightingPreset,
+        includeAppliances,
+        studioAppliances,
+        applianceOptions,
+        globalHandleOverride,
+        globalRollingColorOverride,
+        enableGlassShowcase,
+        calibration
+      }
+    });
+    const filename = `${sanitizeFilenamePart(project?.name, 'Kitchen')}_studio_temp_data.json`;
+    downloadJsonFile(payload, filename);
+    showTempNotice('Temporary studio data downloaded');
+  };
+
+  const handleImportTempStudioData = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const { sitePhoto, studioSettings } = parseStudioTempSessionPayload(event.target.result);
+        if (sitePhoto) {
+          setUploadedSitePhoto(sitePhoto.dataUrl);
+          setSitePhotoName(sitePhoto.name);
+          setSitePhotoProjection(sitePhoto.projection);
+          setShowBacksplashOnSitePhoto(sitePhoto.showBacksplashOnSitePhoto);
+        }
+        if (studioSettings.environmentMode) setEnvironmentMode(studioSettings.environmentMode);
+        if (studioSettings.viewMode) setViewMode(studioSettings.viewMode);
+        if (typeof studioSettings.sliderPosition === 'number') setSliderPosition(studioSettings.sliderPosition);
+        if (studioSettings.cameraPreset) setCameraPreset(studioSettings.cameraPreset);
+        if (studioSettings.finishStyle) setFinishStyle(studioSettings.finishStyle);
+        if (studioSettings.countertopStyle) setCountertopStyle(studioSettings.countertopStyle);
+        if (studioSettings.lightingPreset) setLightingPreset(studioSettings.lightingPreset);
+        if (typeof studioSettings.includeAppliances === 'boolean') setIncludeAppliances(studioSettings.includeAppliances);
+        if (studioSettings.studioAppliances) {
+          setStudioAppliances({ ...DEFAULT_STUDIO_APPLIANCES, ...studioSettings.studioAppliances });
+        }
+        if (studioSettings.applianceOptions) {
+          setApplianceOptions({ ...DEFAULT_APPLIANCE_OPTIONS, ...studioSettings.applianceOptions });
+        }
+        if (studioSettings.globalHandleOverride) setGlobalHandleOverride(studioSettings.globalHandleOverride);
+        if (studioSettings.globalRollingColorOverride) {
+          setGlobalRollingColorOverride(studioSettings.globalRollingColorOverride);
+        }
+        if (typeof studioSettings.enableGlassShowcase === 'boolean') {
+          setEnableGlassShowcase(studioSettings.enableGlassShowcase);
+        }
+        if (studioSettings.calibration) {
+          setCalibration((prev) => ({ ...prev, ...studioSettings.calibration }));
+        }
+        showTempNotice('Temporary studio data restored');
+      } catch (err) {
+        showTempNotice(err.message || 'Invalid studio temp data file', 'error');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
   return (
     <div className="w-full h-full flex flex-col bg-slate-950 overflow-hidden text-slate-100 select-none">
       {/* ============================================================ */}
@@ -288,6 +390,35 @@ export const RealisticVisualizer = ({
             </button>
           </div>
 
+          {/* Temporary Studio Data Backup & Restore */}
+          <input
+            type="file"
+            ref={sessionImportInputRef}
+            onChange={handleImportTempStudioData}
+            accept="application/json,.json"
+            className="hidden"
+          />
+
+          <button
+            type="button"
+            onClick={handleDownloadTempStudioData}
+            className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-medium flex items-center space-x-1.5 transition"
+            title="Download temporary studio data (site photo, appliances, finishes & alignment) as JSON"
+          >
+            <Download className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="hidden md:inline">Temp Data</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => sessionImportInputRef.current?.click()}
+            className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-medium flex items-center space-x-1.5 transition"
+            title="Restore previously downloaded temporary studio data (.json)"
+          >
+            <Upload className="w-3.5 h-3.5 text-sky-400" />
+            <span className="hidden xl:inline">Restore</span>
+          </button>
+
           {/* Export Snapshot */}
           <button
             onClick={handleDownloadSnapshot}
@@ -299,6 +430,25 @@ export const RealisticVisualizer = ({
           </button>
         </div>
       </div>
+
+      {sessionNotice && (
+        <div
+          className={`px-4 py-1.5 text-xs font-medium flex items-center justify-between border-b ${
+            sessionNotice.tone === 'error'
+              ? 'bg-red-950/70 border-red-700/60 text-red-200'
+              : 'bg-emerald-950/60 border-emerald-700/50 text-emerald-200'
+          }`}
+        >
+          <span>{sessionNotice.message}</span>
+          <button
+            type="button"
+            onClick={() => setSessionNotice(null)}
+            className="text-[11px] opacity-75 hover:opacity-100"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* ============================================================ */}
       {/* 2. MAIN WORKSPACE: LEFT CONTROLS + RIGHT LIVE 3D STAGE      */}
@@ -353,14 +503,33 @@ export const RealisticVisualizer = ({
                 />
                 <div className="absolute inset-0 bg-slate-950/70 opacity-0 group-hover:opacity-100 flex items-center justify-center space-x-2 transition p-2">
                   <button
+                    type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-2.5 py-1 bg-brand-600 text-white rounded text-[11px] font-medium"
+                    className="px-2.5 py-1 bg-brand-600 hover:bg-brand-500 text-white rounded text-[11px] font-medium transition"
                   >
                     Replace Photo
                   </button>
+                  <button
+                    type="button"
+                    onClick={handleDownloadSitePhoto}
+                    className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 rounded text-[11px] font-medium flex items-center space-x-1 transition"
+                    title="Download uploaded site photo"
+                  >
+                    <Download className="w-3 h-3 text-emerald-400" />
+                    <span>Save</span>
+                  </button>
                 </div>
-                <div className="p-1.5 bg-slate-800/90 text-[10px] text-slate-300 truncate">
-                  {sitePhotoName || 'Custom site photo loaded'}
+                <div className="px-2 py-1.5 bg-slate-800/90 text-[10px] text-slate-300 flex items-center justify-between gap-2">
+                  <span className="truncate">{sitePhotoName || 'Custom site photo loaded'}</span>
+                  <button
+                    type="button"
+                    onClick={handleDownloadSitePhoto}
+                    className="flex-shrink-0 text-emerald-400 hover:text-emerald-300 flex items-center space-x-1 font-medium"
+                    title="Download uploaded site photo"
+                  >
+                    <Download className="w-3 h-3" />
+                    <span>Download</span>
+                  </button>
                 </div>
               </div>
             )}
