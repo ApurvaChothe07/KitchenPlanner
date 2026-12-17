@@ -478,6 +478,8 @@ export const KitchenEditor = ({
       <EstimateModal
         designId={design.id}
         isOpen={isEstimateOpen}
+        isDirty={isDirty}
+        onEnsureSaved={handleSave}
         onClose={() => setIsEstimateOpen(false)}
         onOpenQuotations={() => setIsQuotationsOpen(true)}
       />

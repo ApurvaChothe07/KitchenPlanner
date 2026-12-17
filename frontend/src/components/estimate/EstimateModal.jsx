@@ -4,7 +4,19 @@ import { materialService } from '../../services/materialService';
 import { estimateService } from '../../services/estimateService';
 import { quotationService } from '../../services/quotationService';
 
-export const EstimateModal = ({ designId, isOpen, onClose, onOpenQuotations }) => {
+const parsePctValue = (raw, fallback) => {
+  const num = parseFloat(raw);
+  return Number.isFinite(num) && num >= 0 ? num : fallback;
+};
+
+export const EstimateModal = ({
+  designId,
+  isOpen,
+  isDirty = false,
+  onEnsureSaved,
+  onClose,
+  onOpenQuotations
+}) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [estimate, setEstimate] = useState(null);
@@ -30,54 +42,91 @@ export const EstimateModal = ({ designId, isOpen, onClose, onOpenQuotations }) =
   // Load materials catalogue on modal open
   useEffect(() => {
     if (!isOpen) return;
+    setCreatedQuote(null);
+    let cancelled = false;
 
-    const loadCatalogue = async () => {
+    const loadCatalogueAndEstimate = async () => {
       try {
+        setLoading(true);
+        setError('');
+        if (isDirty && typeof onEnsureSaved === 'function') {
+          await onEnsureSaved();
+        }
         const [carcass, shutter, countertop] = await Promise.all([
           materialService.getAllMaterials('CARCASS'),
           materialService.getAllMaterials('SHUTTER'),
           materialService.getAllMaterials('COUNTERTOP'),
         ]);
+        if (cancelled) return;
 
-        setCarcassMaterials(carcass);
-        setShutterMaterials(shutter);
-        setCountertopMaterials(countertop);
+        setCarcassMaterials(carcass || []);
+        setShutterMaterials(shutter || []);
+        setCountertopMaterials(countertop || []);
 
-        if (carcass.length > 0 && !selectedCarcassId) setSelectedCarcassId(carcass[0].id);
-        if (shutter.length > 0 && !selectedShutterId) setSelectedShutterId(shutter[0].id);
-        if (countertop.length > 0 && !selectedCountertopId) setSelectedCountertopId(countertop[0].id);
+        const defaultCarcassId = selectedCarcassId || carcass?.[0]?.id || '';
+        const defaultShutterId = selectedShutterId || shutter?.[0]?.id || '';
+        const defaultCountertopId = selectedCountertopId || countertop?.[0]?.id || '';
 
-        fetchEstimate({
-          carcassMaterialId: carcass[0]?.id,
-          shutterMaterialId: shutter[0]?.id,
-          countertopMaterialId: countertop[0]?.id,
+        if (!selectedCarcassId && defaultCarcassId) setSelectedCarcassId(defaultCarcassId);
+        if (!selectedShutterId && defaultShutterId) setSelectedShutterId(defaultShutterId);
+        if (!selectedCountertopId && defaultCountertopId) setSelectedCountertopId(defaultCountertopId);
+
+        await fetchEstimate({
+          carcassMaterialId: defaultCarcassId ? Number(defaultCarcassId) : null,
+          shutterMaterialId: defaultShutterId ? Number(defaultShutterId) : null,
+          countertopMaterialId: defaultCountertopId ? Number(defaultCountertopId) : null,
+          skipAutoSave: true
         });
       } catch (err) {
-        console.error('Failed to load material catalog:', err);
-        setError('Failed to load material catalogue.');
+        if (!cancelled) {
+          console.error('Failed to load material catalog:', err);
+          setError(err.response?.data?.message || 'Failed to load material catalogue.');
+          setLoading(false);
+        }
       }
     };
 
-    loadCatalogue();
+    loadCatalogueAndEstimate();
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, designId]);
+
+  const buildEstimateRequest = (overrides = {}) => ({
+    carcassMaterialId:
+      overrides.carcassMaterialId !== undefined
+        ? overrides.carcassMaterialId
+        : selectedCarcassId
+          ? Number(selectedCarcassId)
+          : null,
+    shutterMaterialId:
+      overrides.shutterMaterialId !== undefined
+        ? overrides.shutterMaterialId
+        : selectedShutterId
+          ? Number(selectedShutterId)
+          : null,
+    countertopMaterialId:
+      overrides.countertopMaterialId !== undefined
+        ? overrides.countertopMaterialId
+        : selectedCountertopId
+          ? Number(selectedCountertopId)
+          : null,
+    wastagePercentage: parsePctValue(wastagePct, 10.0),
+    laborPercentage: parsePctValue(laborPct, 15.0),
+    installationPercentage: parsePctValue(installPct, 5.0),
+    discountPercentage: parsePctValue(discountPct, 0.0),
+    taxPercentage: parsePctValue(taxPct, 18.0),
+  });
 
   const fetchEstimate = async (overrides = {}) => {
     if (!designId) return;
     try {
       setLoading(true);
       setError('');
-
-      const payload = {
-        carcassMaterialId: overrides.carcassMaterialId !== undefined ? overrides.carcassMaterialId : (selectedCarcassId ? Number(selectedCarcassId) : null),
-        shutterMaterialId: overrides.shutterMaterialId !== undefined ? overrides.shutterMaterialId : (selectedShutterId ? Number(selectedShutterId) : null),
-        countertopMaterialId: overrides.countertopMaterialId !== undefined ? overrides.countertopMaterialId : (selectedCountertopId ? Number(selectedCountertopId) : null),
-        wastagePercentage: parseFloat(wastagePct) || 10.0,
-        laborPercentage: parseFloat(laborPct) || 15.0,
-        installationPercentage: parseFloat(installPct) || 5.0,
-        discountPercentage: parseFloat(discountPct) || 0.0,
-        taxPercentage: parseFloat(taxPct) || 18.0,
-      };
-
+      if (!overrides.skipAutoSave && isDirty && typeof onEnsureSaved === 'function') {
+        await onEnsureSaved();
+      }
+      const payload = buildEstimateRequest(overrides);
       const result = await estimateService.calculateEstimate(designId, payload);
       setEstimate(result);
     } catch (err) {
@@ -88,6 +137,12 @@ export const EstimateModal = ({ designId, isOpen, onClose, onOpenQuotations }) =
     }
   };
 
+  const handleRecalculate = (e) => {
+    e.preventDefault();
+    setCreatedQuote(null);
+    fetchEstimate();
+  };
+
   const handleCreateQuotation = async (issueNow = false) => {
     if (!designId) return;
     try {
@@ -95,16 +150,7 @@ export const EstimateModal = ({ designId, isOpen, onClose, onOpenQuotations }) =
       setError('');
 
       const payload = {
-        estimateRequest: {
-          carcassMaterialId: selectedCarcassId ? Number(selectedCarcassId) : null,
-          shutterMaterialId: selectedShutterId ? Number(selectedShutterId) : null,
-          countertopMaterialId: selectedCountertopId ? Number(selectedCountertopId) : null,
-          wastagePercentage: parseFloat(wastagePct) || 10.0,
-          laborPercentage: parseFloat(laborPct) || 15.0,
-          installationPercentage: parseFloat(installPct) || 5.0,
-          discountPercentage: parseFloat(discountPct) || 0.0,
-          taxPercentage: parseFloat(taxPct) || 18.0,
-        },
+        estimateRequest: buildEstimateRequest(),
         issueImmediately: issueNow,
       };
 
@@ -120,7 +166,12 @@ export const EstimateModal = ({ designId, isOpen, onClose, onOpenQuotations }) =
 
   const handleDownloadCreatedPdf = async () => {
     if (!createdQuote) return;
-    await quotationService.downloadPdf(createdQuote.id, createdQuote.quotationNumber);
+    try {
+      await quotationService.downloadPdf(createdQuote.id, createdQuote.quotationNumber);
+    } catch (err) {
+      console.error('Failed to download created quotation PDF:', err);
+      setError(err.response?.data?.message || 'Could not download quotation PDF.');
+    }
   };
 
   if (!isOpen) return null;
@@ -192,7 +243,12 @@ export const EstimateModal = ({ designId, isOpen, onClose, onOpenQuotations }) =
                 <label className="block text-xs font-medium text-slate-300 mb-1">Carcass Core Board</label>
                 <select
                   value={selectedCarcassId}
-                  onChange={(e) => setSelectedCarcassId(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedCarcassId(val);
+                    setCreatedQuote(null);
+                    fetchEstimate({ carcassMaterialId: val ? Number(val) : null });
+                  }}
                   className="w-full bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-2 focus:ring-1 focus:ring-brand-500 focus:border-brand-500"
                 >
                   {carcassMaterials.map((m) => (
@@ -208,7 +264,12 @@ export const EstimateModal = ({ designId, isOpen, onClose, onOpenQuotations }) =
                 <label className="block text-xs font-medium text-slate-300 mb-1">Front Shutter Finish</label>
                 <select
                   value={selectedShutterId}
-                  onChange={(e) => setSelectedShutterId(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedShutterId(val);
+                    setCreatedQuote(null);
+                    fetchEstimate({ shutterMaterialId: val ? Number(val) : null });
+                  }}
                   className="w-full bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-2 focus:ring-1 focus:ring-brand-500 focus:border-brand-500"
                 >
                   {shutterMaterials.map((m) => (
@@ -224,7 +285,12 @@ export const EstimateModal = ({ designId, isOpen, onClose, onOpenQuotations }) =
                 <label className="block text-xs font-medium text-slate-300 mb-1">Kitchen Countertop</label>
                 <select
                   value={selectedCountertopId}
-                  onChange={(e) => setSelectedCountertopId(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedCountertopId(val);
+                    setCreatedQuote(null);
+                    fetchEstimate({ countertopMaterialId: val ? Number(val) : null });
+                  }}
                   className="w-full bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-2 focus:ring-1 focus:ring-brand-500 focus:border-brand-500"
                 >
                   {countertopMaterials.map((m) => (
