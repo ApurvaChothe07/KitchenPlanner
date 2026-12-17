@@ -11,7 +11,10 @@ import {
   Printer,
   Layers,
   BookmarkPlus,
-  Table2
+  Table2,
+  Plus,
+  Trash2,
+  RotateCcw
 } from 'lucide-react';
 import { quotationService } from '../../services/quotationService';
 import {
@@ -20,7 +23,11 @@ import {
   buildMainQuotationSheet,
   buildUnitBreakdownSheet,
   buildKitchenLineArtSvg,
-  formatInrInteger
+  formatInrInteger,
+  createEmptyQuotationRow,
+  createEmptyUnitSubItem,
+  createEmptyUnitBlock,
+  recomputeUnitBreakdownTotals
 } from '../../utils/quotationStructure';
 
 export const QuotationsModal = ({ projectId, designId, design, project, isOpen, onClose }) => {
@@ -34,15 +41,36 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
   const [savingSnapshot, setSavingSnapshot] = useState(false);
   const [snapshotNotice, setSnapshotNotice] = useState('');
 
+  const todayFormatted = useMemo(() => {
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const yyyy = now.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+  }, []);
+
   // Structured Quotation Options (derived from reference modular kitchen quotations)
   const [tierId, setTierId] = useState('ONYX');
   const [shutterFinish, setShutterFinish] = useState('AUTO'); // 'AUTO' | 'LAMINATE' | 'ACRYLIC_GLASS'
   const [vendorPresetId, setVendorPresetId] = useState('KITCHENCRAFT');
+  const [vendorInfo, setVendorInfo] = useState(() => ({ ...VENDOR_PRESETS[0] }));
+  const [quoteDateInput, setQuoteDateInput] = useState(() => {
+    const now = new Date();
+    return `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+  });
+  const [introText, setIntroText] = useState(
+    'Given below is our quotation of KITCHEN as per your specified sizes & requirement.'
+  );
+  const [columnHeaderInput, setColumnHeaderInput] = useState('ONYX');
   const [clientNameInput, setClientNameInput] = useState('');
   const [clientLocationInput, setClientLocationInput] = useState('');
   const [includeCornerUnit, setIncludeCornerUnit] = useState(true);
   const [includePullout, setIncludePullout] = useState(true);
-  const [customRowOverrides, setCustomRowOverrides] = useState({});
+
+  const [editableRows, setEditableRows] = useState([]);
+  const [editableNotes, setEditableNotes] = useState([]);
+  const [editableUnits, setEditableUnits] = useState([]);
+  const [hasCustomEdits, setHasCustomEdits] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -52,11 +80,6 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
       loadQuotations();
     }
   }, [isOpen, projectId]);
-
-  // Reset manual cell overrides when tier/finish toggles change
-  useEffect(() => {
-    setCustomRowOverrides({});
-  }, [tierId, shutterFinish, includeCornerUnit, includePullout, design?.id]);
 
   const loadQuotations = async () => {
     try {
@@ -84,12 +107,7 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
     }
   };
 
-  const vendorPreset = useMemo(
-    () => VENDOR_PRESETS.find((v) => v.id === vendorPresetId) || VENDOR_PRESETS[0],
-    [vendorPresetId]
-  );
-
-  const mainSheet = useMemo(
+  const generatedMainSheet = useMemo(
     () =>
       buildMainQuotationSheet(design, {
         tierId,
@@ -100,7 +118,7 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
     [design, tierId, shutterFinish, includeCornerUnit, includePullout]
   );
 
-  const unitBreakdown = useMemo(
+  const generatedUnitBreakdown = useMemo(
     () =>
       buildUnitBreakdownSheet(design, {
         tierId,
@@ -109,44 +127,196 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
     [design, tierId, shutterFinish]
   );
 
-  const lineArtSvg = useMemo(() => buildKitchenLineArtSvg(design), [design]);
+  // Sync generated sheets into editable state when tier/finish/design changes
+  useEffect(() => {
+    setColumnHeaderInput(generatedMainSheet.columnHeader);
+    setEditableRows(
+      generatedMainSheet.rows.map((r, i) => ({ ...r, _uid: `r_${Date.now()}_${i}` }))
+    );
+    setEditableNotes([...generatedMainSheet.notes]);
+    setHasCustomEdits(false);
+  }, [generatedMainSheet]);
 
-  // Apply optional inline row overrides for total computation
-  const effectiveMainRows = useMemo(() => {
-    return mainSheet.rows.map((row, idx) => {
-      if (row.amount === null || row.isHeader) return row;
-      const override = customRowOverrides[idx];
-      return override !== undefined ? { ...row, amount: Number(override) || 0 } : row;
-    });
-  }, [mainSheet.rows, customRowOverrides]);
+  useEffect(() => {
+    setEditableUnits(
+      generatedUnitBreakdown.units.map((u, uIdx) => ({
+        ...u,
+        _uid: `u_${Date.now()}_${uIdx}`,
+        items: u.items.map((it, iIdx) => ({ ...it, _uid: `ui_${uIdx}_${iIdx}` }))
+      }))
+    );
+  }, [generatedUnitBreakdown]);
 
-  const effectiveBasketTotal = useMemo(() => {
-    if (!mainSheet.isStainlessSteel) return 0;
-    return effectiveMainRows
-      .filter((r) => r.section === 'BASKET' && r.amount !== null)
-      .reduce((sum, r) => sum + r.amount, 0);
-  }, [effectiveMainRows, mainSheet.isStainlessSteel]);
-
-  const effectiveMainTotal = useMemo(
-    () => effectiveMainRows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0),
-    [effectiveMainRows]
-  );
-
-  const handleRowAmountChange = (idx, rawValue) => {
-    const clean = rawValue.replace(/[^\d]/g, '');
-    setCustomRowOverrides((prev) => ({
-      ...prev,
-      [idx]: clean === '' ? 0 : Number(clean)
-    }));
+  // Apply vendor preset when chosen from dropdown (fields remain editable inline afterward)
+  const handleSelectVendorPreset = (presetId) => {
+    setVendorPresetId(presetId);
+    const preset = VENDOR_PRESETS.find((v) => v.id === presetId) || VENDOR_PRESETS[0];
+    setVendorInfo({ ...preset });
+    setHasCustomEdits(true);
   };
 
-  const todayFormatted = useMemo(() => {
-    const now = new Date();
-    const dd = String(now.getDate()).padStart(2, '0');
-    const mm = String(now.getMonth() + 1).padStart(2, '0');
-    const yyyy = now.getFullYear();
-    return `${dd}/${mm}/${yyyy}`;
-  }, []);
+  const handleResetFromDesign = () => {
+    setColumnHeaderInput(generatedMainSheet.columnHeader);
+    setEditableRows(
+      generatedMainSheet.rows.map((r, i) => ({ ...r, _uid: `r_${Date.now()}_${i}` }))
+    );
+    setEditableNotes([...generatedMainSheet.notes]);
+    setEditableUnits(
+      generatedUnitBreakdown.units.map((u, uIdx) => ({
+        ...u,
+        _uid: `u_${Date.now()}_${uIdx}`,
+        items: u.items.map((it, iIdx) => ({ ...it, _uid: `ui_${uIdx}_${iIdx}` }))
+      }))
+    );
+    setQuoteDateInput(todayFormatted);
+    setIntroText('Given below is our quotation of KITCHEN as per your specified sizes & requirement.');
+    setHasCustomEdits(false);
+    setSnapshotNotice('Quotation sheet reset from current kitchen design.');
+  };
+
+  const lineArtSvg = useMemo(() => buildKitchenLineArtSvg(design), [design]);
+
+  const effectiveBasketTotal = useMemo(() => {
+    if (!generatedMainSheet.isStainlessSteel) return 0;
+    return editableRows
+      .filter((r) => r.section === 'BASKET' && r.amount !== null && !r.isHeader)
+      .reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+  }, [editableRows, generatedMainSheet.isStainlessSteel]);
+
+  const effectiveMainTotal = useMemo(
+    () => editableRows.reduce((sum, r) => sum + (r.amount === null || r.isHeader ? 0 : Number(r.amount) || 0), 0),
+    [editableRows]
+  );
+
+  const unitTotals = useMemo(() => recomputeUnitBreakdownTotals(editableUnits), [editableUnits]);
+
+  // --- Main Sheet Row Handlers ---
+  const handleUpdateMainRow = (idx, field, value) => {
+    setHasCustomEdits(true);
+    setEditableRows((prev) =>
+      prev.map((row, i) => {
+        if (i !== idx) return row;
+        if (field === 'amount') {
+          const clean = String(value).replace(/[^\d]/g, '');
+          return { ...row, amount: clean === '' ? 0 : Number(clean) };
+        }
+        return { ...row, [field]: value };
+      })
+    );
+  };
+
+  const handleAddMainRow = (section = null) => {
+    setHasCustomEdits(true);
+    setEditableRows((prev) => {
+      const nextRow = {
+        ...createEmptyQuotationRow(prev, section),
+        _uid: `r_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+      };
+      if (section === 'BASKET') {
+        const firstFittingIdx = prev.findIndex((r) => r.section === 'FITTING');
+        if (firstFittingIdx !== -1) {
+          const copy = [...prev];
+          copy.splice(firstFittingIdx, 0, nextRow);
+          return copy;
+        }
+      }
+      return [...prev, nextRow];
+    });
+  };
+
+  const handleDeleteMainRow = (idx) => {
+    setHasCustomEdits(true);
+    setEditableRows((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  // --- Notes Handlers ---
+  const handleUpdateNote = (idx, val) => {
+    setHasCustomEdits(true);
+    setEditableNotes((prev) => prev.map((n, i) => (i === idx ? val : n)));
+  };
+
+  const handleAddNote = () => {
+    setHasCustomEdits(true);
+    setEditableNotes((prev) => [...prev, `${prev.length + 1}) Additional note / terms`]);
+  };
+
+  const handleDeleteNote = (idx) => {
+    setHasCustomEdits(true);
+    setEditableNotes((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  // --- Page 2 Unit-by-Unit Handlers ---
+  const handleUpdateUnitField = (uIdx, field, value) => {
+    setHasCustomEdits(true);
+    setEditableUnits((prev) =>
+      prev.map((u, i) =>
+        i === uIdx
+          ? { ...u, [field]: field === 'moduleCount' ? Math.max(1, Number(value) || 1) : value }
+          : u
+      )
+    );
+  };
+
+  const handleUpdateUnitSubItem = (uIdx, itemIdx, field, value) => {
+    setHasCustomEdits(true);
+    setEditableUnits((prev) =>
+      prev.map((u, i) => {
+        if (i !== uIdx) return u;
+        const nextItems = u.items.map((it, j) => {
+          if (j !== itemIdx) return it;
+          if (field === 'amount') {
+            const clean = String(value).replace(/[^\d]/g, '');
+            return { ...it, amount: clean === '' ? 0 : Number(clean) };
+          }
+          return { ...it, [field]: value };
+        });
+        return { ...u, items: nextItems };
+      })
+    );
+  };
+
+  const handleAddUnitSubItem = (uIdx) => {
+    setHasCustomEdits(true);
+    setEditableUnits((prev) =>
+      prev.map((u, i) => {
+        if (i !== uIdx) return u;
+        const newItem = {
+          ...createEmptyUnitSubItem(u.items),
+          _uid: `ui_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+        };
+        return { ...u, items: [...u.items, newItem] };
+      })
+    );
+  };
+
+  const handleDeleteUnitSubItem = (uIdx, itemIdx) => {
+    setHasCustomEdits(true);
+    setEditableUnits((prev) =>
+      prev.map((u, i) =>
+        i === uIdx ? { ...u, items: u.items.filter((_, j) => j !== itemIdx) } : u
+      )
+    );
+  };
+
+  const handleAddUnitBlock = () => {
+    setHasCustomEdits(true);
+    setEditableUnits((prev) => {
+      const next = createEmptyUnitBlock(prev, generatedUnitBreakdown.shutterFinish);
+      return [
+        ...prev,
+        {
+          ...next,
+          _uid: `u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          items: next.items.map((it, idx) => ({ ...it, _uid: `ui_${Date.now()}_${idx}` }))
+        }
+      ];
+    });
+  };
+
+  const handleDeleteUnitBlock = (uIdx) => {
+    setHasCustomEdits(true);
+    setEditableUnits((prev) => prev.filter((_, i) => i !== uIdx));
+  };
 
   const escapeHtml = (str) =>
     String(str || '')
@@ -167,16 +337,16 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
     printIframe.style.border = '0';
     document.body.appendChild(printIframe);
 
-    const basketRowsHtml = mainSheet.isStainlessSteel
+    const basketRowsHtml = generatedMainSheet.isStainlessSteel
       ? `
-        ${effectiveMainRows
+        ${editableRows
           .filter((r) => r.section === 'BASKET')
           .map(
             (r) => `
             <tr>
-              <td class="sr">${r.srNo || ''}</td>
-              <td class="${r.isHeader ? 'bold' : ''}">${r.subLabel ? `<strong>${r.subLabel}</strong> ` : ''}${r.particular}</td>
-              <td class="amt">${r.amount !== null ? formatInrInteger(r.amount) : ''}</td>
+              <td class="sr">${escapeHtml(r.srNo || '')}</td>
+              <td class="${r.isHeader ? 'bold' : ''}">${r.subLabel ? `<strong>${escapeHtml(r.subLabel)}</strong> ` : ''}${escapeHtml(r.particular)}</td>
+              <td class="amt">${r.amount !== null && !r.isHeader ? formatInrInteger(r.amount) : ''}</td>
             </tr>`
           )
           .join('')}
@@ -186,37 +356,37 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
           <td class="amt bold">${formatInrInteger(effectiveBasketTotal)}</td>
         </tr>
         <tr><td colspan="3" class="spacer"></td></tr>
-        ${effectiveMainRows
+        ${editableRows
           .filter((r) => r.section === 'FITTING')
           .map(
             (r) => `
             <tr>
-              <td class="sr"></td>
-              <td>${r.subLabel ? `<strong>${r.subLabel}</strong> ` : ''}${r.particular}</td>
+              <td class="sr">${escapeHtml(r.srNo || '')}</td>
+              <td>${r.subLabel ? `<strong>${escapeHtml(r.subLabel)}</strong> ` : ''}${escapeHtml(r.particular)}</td>
               <td class="amt">${formatInrInteger(r.amount)}</td>
             </tr>`
           )
           .join('')}
       `
-      : effectiveMainRows
+      : editableRows
           .map(
             (r) => `
             <tr>
-              <td class="sr">${r.srNo}</td>
-              <td>${r.particular}</td>
-              <td class="amt">${formatInrInteger(r.amount)}</td>
+              <td class="sr">${escapeHtml(r.srNo || '')}</td>
+              <td class="${r.isHeader ? 'bold' : ''}">${escapeHtml(r.particular)}</td>
+              <td class="amt">${r.amount !== null && !r.isHeader ? formatInrInteger(r.amount) : ''}</td>
             </tr>`
           )
           .join('');
 
-    const unitBlocksHtml = unitBreakdown.units
+    const unitBlocksHtml = unitTotals.units
       .map(
         (u) => `
         <table class="qtable unit-table">
           <tbody>
             <tr class="unit-head">
-              <td class="sr bold">${u.srNo}</td>
-              <td class="bold">${u.title} (${u.moduleCount} module${u.moduleCount > 1 ? 's' : ''})</td>
+              <td class="sr bold">${escapeHtml(u.srNo)}</td>
+              <td class="bold">${escapeHtml(u.title)} (${u.moduleCount} module${u.moduleCount > 1 ? 's' : ''})</td>
               <td class="amt"></td>
             </tr>
             ${u.items
@@ -224,7 +394,7 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
                 (it) => `
                 <tr>
                   <td></td>
-                  <td>${it.code} ${it.label}</td>
+                  <td>${escapeHtml(it.code)} ${escapeHtml(it.label)}</td>
                   <td class="amt">${formatInrInteger(it.amount)}</td>
                 </tr>`
               )
@@ -242,6 +412,9 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
     const clientLine = escapeHtml(
       `${clientNameInput || 'Valued Client'}${clientLocationInput ? ` (${clientLocationInput.toUpperCase()})` : ''}`
     );
+    const safeColumnHeader = escapeHtml(columnHeaderInput || generatedMainSheet.columnHeader);
+    const safeQuoteDate = escapeHtml(quoteDateInput || todayFormatted);
+    const safeIntroText = escapeHtml(introText);
 
     const html = `<!DOCTYPE html>
 <html>
@@ -277,56 +450,56 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
   <div class="sketch">${lineArtSvg}</div>
   <div class="letterhead">
     <div>
-      <div class="vendor-name">${vendorPreset.name}</div>
+      <div class="vendor-name">${escapeHtml(vendorInfo.name)}</div>
       <div class="vendor-meta">
-        ${vendorPreset.addressLine1 ? `${vendorPreset.addressLine1}<br/>` : ''}
-        ${vendorPreset.addressLine2 ? `${vendorPreset.addressLine2}<br/>` : ''}
-        ${vendorPreset.phone ? `Phone no. ${vendorPreset.phone}` : ''}
+        ${vendorInfo.addressLine1 ? `${escapeHtml(vendorInfo.addressLine1)}<br/>` : ''}
+        ${vendorInfo.addressLine2 ? `${escapeHtml(vendorInfo.addressLine2)}<br/>` : ''}
+        ${vendorInfo.phone ? `Phone no. ${escapeHtml(vendorInfo.phone)}` : ''}
       </div>
     </div>
-    <div class="date-block">Date : ${todayFormatted}</div>
+    <div class="date-block">Date : ${safeQuoteDate}</div>
   </div>
   <div class="to-block">
     <div>To,</div>
     <div class="bold">${clientLine}</div>
   </div>
-  <div class="intro">Given below is our quotation of <strong>KITCHEN</strong> as per your specified sizes &amp; requirement.</div>
+  <div class="intro">${safeIntroText}</div>
   <table class="qtable">
     <thead>
       <tr>
         <th style="width:46px">SR.No.</th>
         <th>PARTICULARS</th>
-        <th style="width:135px">${mainSheet.columnHeader}</th>
+        <th style="width:135px">${safeColumnHeader}</th>
       </tr>
     </thead>
     <tbody>
       ${basketRowsHtml}
       <tr class="subtotal-row">
         <td></td>
-        <td class="right bold">${mainSheet.isStainlessSteel ? 'TOTAL AMOUNT' : 'AMOUNT'}</td>
+        <td class="right bold">${generatedMainSheet.isStainlessSteel ? 'TOTAL AMOUNT' : 'AMOUNT'}</td>
         <td class="amt bold">${formatInrInteger(effectiveMainTotal)}</td>
       </tr>
     </tbody>
   </table>
   <div class="notes-box">
     <strong>NOTE-</strong>
-    ${mainSheet.notes.map((n) => `<div>${n}</div>`).join('')}
+    ${editableNotes.map((n) => `<div>${escapeHtml(n)}</div>`).join('')}
   </div>
 
   <div class="page-break">
     <div class="to-block">
       <div style="display:flex;justify-content:space-between;">
         <span class="bold">${clientLine}</span>
-        <span>Date: ${todayFormatted}</span>
+        <span>Date: ${safeQuoteDate}</span>
       </div>
-      <div class="intro" style="margin-top:4px;">Unit-by-Unit Kitchen Cabinet Breakdown (${mainSheet.columnHeader} / ${unitBreakdown.shutterFinish === 'ACRYLIC_GLASS' ? 'Acrylic' : 'Laminate'}):</div>
+      <div class="intro" style="margin-top:4px;">Unit-by-Unit Kitchen Cabinet Breakdown (${safeColumnHeader} / ${generatedUnitBreakdown.shutterFinish === 'ACRYLIC_GLASS' ? 'Acrylic' : 'Laminate'}):</div>
     </div>
     ${unitBlocksHtml}
     <table class="qtable">
       <tbody>
         <tr class="subtotal-row">
           <td class="bold">COMBINED UNIT BREAKDOWN TOTAL</td>
-          <td class="amt bold">${formatInrInteger(unitBreakdown.grandTotal)}</td>
+          <td class="amt bold">${formatInrInteger(unitTotals.grandTotal)}</td>
         </tr>
       </tbody>
     </table>
@@ -354,7 +527,7 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
     try {
       setSavingSnapshot(true);
       setError('');
-      const summaryNote = `Tier: ${mainSheet.columnHeader} | Shutter: ${mainSheet.shutterFinish} | Sheet Total: INR ${formatInrInteger(effectiveMainTotal)} | ${mainSheet.notes.join(' | ')}`;
+      const summaryNote = `Tier: ${columnHeaderInput || generatedMainSheet.columnHeader} | Shutter: ${generatedMainSheet.shutterFinish} | Sheet Total: INR ${formatInrInteger(effectiveMainTotal)} | ${editableNotes.join(' | ')}`;
       const created = await quotationService.createQuotation(designId, {
         clientName: clientNameInput || project?.clientName || 'Valued Client',
         notes: summaryNote,
@@ -461,7 +634,7 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
               <h2 className="text-lg font-semibold text-slate-100 flex items-center space-x-2">
                 <span>Kitchen Quotation Structure</span>
                 <span className="text-xs bg-slate-800 text-brand-400 font-mono px-2 py-0.5 rounded border border-slate-700">
-                  {mainSheet.columnHeader}
+                  {columnHeaderInput || generatedMainSheet.columnHeader}
                 </span>
               </h2>
               <p className="text-xs text-slate-400">
@@ -495,7 +668,7 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
                 }`}
               >
                 <Layers className="w-3.5 h-3.5" />
-                <span>Unit Breakdown ({unitBreakdown.units.length})</span>
+                <span>Unit Breakdown ({unitTotals.units.length})</span>
               </button>
               <button
                 type="button"
@@ -558,7 +731,7 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
               {/* Vendor Letterhead */}
               <select
                 value={vendorPresetId}
-                onChange={(e) => setVendorPresetId(e.target.value)}
+                onChange={(e) => handleSelectVendorPreset(e.target.value)}
                 className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200 outline-none focus:border-brand-500"
                 title="Quotation Header"
               >
@@ -610,6 +783,19 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
             </div>
 
             <div className="flex items-center space-x-2">
+              <button
+                type="button"
+                onClick={handleResetFromDesign}
+                className={`flex items-center space-x-1 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border transition ${
+                  hasCustomEdits
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                    : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'
+                }`}
+                title="Reset all edited rows, units, and text back to design-calculated defaults"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
               {designId && (
                 <button
                   type="button"
@@ -657,7 +843,7 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
           </div>
         )}
 
-        {/* TAB 1: STRUCTURED MAIN QUOTATION SHEET */}
+        {/* TAB 1: STRUCTURED MAIN QUOTATION SHEET (FULLY EDITABLE) */}
         {activeTab === 'MAIN_SHEET' && (
           <div className="flex-1 overflow-y-auto p-6 bg-slate-950/60">
             <div className="max-w-3xl mx-auto bg-white text-slate-900 rounded-xl shadow-2xl border border-slate-300 p-6 sm:p-8 font-serif">
@@ -667,19 +853,70 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
                 dangerouslySetInnerHTML={{ __html: lineArtSvg }}
               />
 
-              {/* Studio Letterhead */}
-              <div className="flex flex-wrap justify-between items-end border-b-2 border-slate-900 pb-2 mb-3 gap-2">
-                <div>
-                  <h3 className="text-base font-bold tracking-wide text-slate-900">
-                    {vendorPreset.name}
-                  </h3>
-                  <div className="text-[11px] text-slate-700 leading-snug">
-                    {vendorPreset.addressLine1 && <div>{vendorPreset.addressLine1}</div>}
-                    {vendorPreset.addressLine2 && <div>{vendorPreset.addressLine2}</div>}
-                    {vendorPreset.phone && <div>Phone no. {vendorPreset.phone}</div>}
+              {/* Editable Studio Letterhead */}
+              <div className="flex flex-wrap justify-between items-end border-b-2 border-slate-900 pb-2 mb-3 gap-3">
+                <div className="flex-1 min-w-[220px] space-y-0.5">
+                  <input
+                    type="text"
+                    value={vendorInfo.name}
+                    onChange={(e) => {
+                      setHasCustomEdits(true);
+                      setVendorInfo((prev) => ({ ...prev, name: e.target.value }));
+                    }}
+                    placeholder="Studio / Company Name"
+                    aria-label="Studio Name"
+                    className="w-full text-base font-bold tracking-wide text-slate-900 bg-transparent hover:bg-amber-50 focus:bg-amber-50 focus:outline-none px-1 -ml-1 rounded"
+                  />
+                  <input
+                    type="text"
+                    value={vendorInfo.addressLine1}
+                    onChange={(e) => {
+                      setHasCustomEdits(true);
+                      setVendorInfo((prev) => ({ ...prev, addressLine1: e.target.value }));
+                    }}
+                    placeholder="Address line 1"
+                    aria-label="Studio Address Line 1"
+                    className="w-full text-[11px] text-slate-700 bg-transparent hover:bg-amber-50 focus:bg-amber-50 focus:outline-none px-1 -ml-1 rounded"
+                  />
+                  <input
+                    type="text"
+                    value={vendorInfo.addressLine2}
+                    onChange={(e) => {
+                      setHasCustomEdits(true);
+                      setVendorInfo((prev) => ({ ...prev, addressLine2: e.target.value }));
+                    }}
+                    placeholder="Address line 2 (city, pincode)"
+                    aria-label="Studio Address Line 2"
+                    className="w-full text-[11px] text-slate-700 bg-transparent hover:bg-amber-50 focus:bg-amber-50 focus:outline-none px-1 -ml-1 rounded"
+                  />
+                  <div className="flex items-center text-[11px] text-slate-700">
+                    <span className="mr-1 text-slate-500">Phone:</span>
+                    <input
+                      type="text"
+                      value={vendorInfo.phone}
+                      onChange={(e) => {
+                        setHasCustomEdits(true);
+                        setVendorInfo((prev) => ({ ...prev, phone: e.target.value }));
+                      }}
+                      placeholder="Add phone number"
+                      aria-label="Studio Phone Number"
+                      className="flex-1 bg-transparent hover:bg-amber-50 focus:bg-amber-50 focus:outline-none px-1 rounded"
+                    />
                   </div>
                 </div>
-                <div className="text-xs font-semibold text-slate-900">Date : {todayFormatted}</div>
+                <div className="flex items-center text-xs font-semibold text-slate-900">
+                  <span className="mr-1">Date :</span>
+                  <input
+                    type="text"
+                    value={quoteDateInput}
+                    onChange={(e) => {
+                      setHasCustomEdits(true);
+                      setQuoteDateInput(e.target.value);
+                    }}
+                    aria-label="Quotation Date"
+                    className="w-24 text-right bg-transparent hover:bg-amber-50 focus:bg-amber-50 focus:outline-none px-1 rounded font-semibold"
+                  />
+                </div>
               </div>
 
               {/* Client Greeting */}
@@ -689,31 +926,50 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
                   {clientNameInput || 'VALUED CLIENT'}
                   {clientLocationInput ? ` (${clientLocationInput.toUpperCase()})` : ''}
                 </div>
-                <div className="mt-1 text-slate-800">
-                  Given below is our quotation of <strong>KITCHEN</strong> as per your specified sizes &amp; requirement.
-                </div>
+                <input
+                  type="text"
+                  value={introText}
+                  onChange={(e) => {
+                    setHasCustomEdits(true);
+                    setIntroText(e.target.value);
+                  }}
+                  aria-label="Quotation Introduction Line"
+                  className="w-full mt-1 text-slate-800 bg-transparent hover:bg-amber-50 focus:bg-amber-50 focus:outline-none px-1 -ml-1 rounded"
+                />
               </div>
 
-              {/* Quotation Table (SR.No. | PARTICULARS | <TIER>) */}
+              {/* Editable Quotation Table (SR.No. | PARTICULARS | <TIER>) */}
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse border border-slate-900 text-xs">
                   <thead>
                     <tr className="bg-slate-100">
-                      <th className="border border-slate-900 px-2 py-1.5 text-center w-14">SR.No.</th>
+                      <th className="border border-slate-900 px-1.5 py-1.5 text-center w-14">SR.No.</th>
                       <th className="border border-slate-900 px-3 py-1.5 text-center">PARTICULARS</th>
-                      <th className="border border-slate-900 px-3 py-1.5 text-center w-36">
-                        {mainSheet.columnHeader}
+                      <th className="border border-slate-900 px-2 py-1 text-center w-36">
+                        <input
+                          type="text"
+                          value={columnHeaderInput}
+                          onChange={(e) => {
+                            setHasCustomEdits(true);
+                            setColumnHeaderInput(e.target.value);
+                          }}
+                          aria-label="Quotation Tier Column Header"
+                          className="w-full text-center font-bold bg-transparent hover:bg-amber-50 focus:bg-amber-50 focus:outline-none px-1 rounded"
+                        />
+                      </th>
+                      <th className="border border-slate-900 px-1 py-1.5 text-center w-8 font-sans text-[10px] text-slate-500">
+                        ×
                       </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {effectiveMainRows.map((row, idx) => {
+                    {editableRows.map((row, idx) => {
                       const isFirstFitting =
-                        mainSheet.isStainlessSteel &&
+                        generatedMainSheet.isStainlessSteel &&
                         row.section === 'FITTING' &&
-                        effectiveMainRows[idx - 1]?.section === 'BASKET';
+                        editableRows[idx - 1]?.section === 'BASKET';
                       return (
-                        <React.Fragment key={`${row.particular}-${idx}`}>
+                        <React.Fragment key={row._uid || idx}>
                           {isFirstFitting && (
                             <>
                               <tr className="bg-slate-100 font-bold">
@@ -724,36 +980,73 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
                                 <td className="border border-slate-900 px-3 py-1.5 text-right font-mono">
                                   {formatInrInteger(effectiveBasketTotal)}
                                 </td>
+                                <td className="border border-slate-900" />
                               </tr>
                               <tr>
-                                <td colSpan={3} className="border border-slate-900 h-2 bg-white" />
+                                <td colSpan={4} className="border border-slate-900 h-2 bg-white" />
                               </tr>
                             </>
                           )}
-                          <tr>
-                            <td className="border border-slate-900 px-2 py-1 text-center font-bold">
-                              {row.srNo || ''}
+                          <tr className="group hover:bg-amber-50/40">
+                            <td className="border border-slate-900 px-1 py-0.5 text-center">
+                              <input
+                                type="text"
+                                value={row.srNo || ''}
+                                onChange={(e) => handleUpdateMainRow(idx, 'srNo', e.target.value)}
+                                aria-label={`Serial number row ${idx + 1}`}
+                                className="w-full text-center font-bold bg-transparent focus:bg-amber-50 focus:outline-none px-0.5 rounded"
+                              />
                             </td>
                             <td
-                              className={`border border-slate-900 px-3 py-1 ${
+                              className={`border border-slate-900 px-2 py-0.5 ${
                                 row.isHeader ? 'font-bold bg-slate-50' : ''
                               }`}
                             >
-                              {row.subLabel && <span className="font-bold mr-1">{row.subLabel}</span>}
-                              {row.particular}
+                              <div className="flex items-center gap-1">
+                                {(row.subLabel || generatedMainSheet.isStainlessSteel) && !row.isHeader && (
+                                  <input
+                                    type="text"
+                                    value={row.subLabel || ''}
+                                    onChange={(e) => handleUpdateMainRow(idx, 'subLabel', e.target.value)}
+                                    placeholder="a)"
+                                    aria-label={`Sub-label row ${idx + 1}`}
+                                    className="w-7 font-bold bg-transparent focus:bg-amber-50 focus:outline-none rounded text-center"
+                                  />
+                                )}
+                                <input
+                                  type="text"
+                                  value={row.particular || ''}
+                                  onChange={(e) => handleUpdateMainRow(idx, 'particular', e.target.value)}
+                                  aria-label={`Particulars row ${idx + 1}`}
+                                  className={`flex-1 bg-transparent focus:bg-amber-50 focus:outline-none px-1 rounded ${
+                                    row.isHeader ? 'font-bold' : ''
+                                  }`}
+                                />
+                              </div>
                             </td>
-                            <td className="border border-slate-900 px-2 py-1 text-right font-mono">
-                              {row.amount === null ? (
-                                ''
+                            <td className="border border-slate-900 px-1.5 py-0.5 text-right font-mono">
+                              {row.isHeader || row.amount === null ? (
+                                <span className="text-slate-300 text-[10px]">—</span>
                               ) : (
                                 <input
                                   type="text"
                                   value={row.amount}
-                                  onChange={(e) => handleRowAmountChange(idx, e.target.value)}
+                                  onChange={(e) => handleUpdateMainRow(idx, 'amount', e.target.value)}
                                   aria-label={`Amount for ${row.particular}`}
                                   className="w-full text-right bg-transparent hover:bg-amber-50 focus:bg-amber-50 focus:outline-none px-1 rounded font-mono text-slate-900"
                                 />
                               )}
+                            </td>
+                            <td className="border border-slate-900 px-1 py-0.5 text-center">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteMainRow(idx)}
+                                title="Remove row"
+                                aria-label={`Delete row ${row.particular}`}
+                                className="p-0.5 text-slate-400 hover:text-red-600 transition"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
                             </td>
                           </tr>
                         </React.Fragment>
@@ -762,33 +1055,91 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
                     <tr className="bg-slate-100 font-bold">
                       <td className="border border-slate-900 px-2 py-1.5" />
                       <td className="border border-slate-900 px-3 py-1.5 text-right">
-                        {mainSheet.isStainlessSteel ? 'TOTAL AMOUNT' : 'AMOUNT'}
+                        {generatedMainSheet.isStainlessSteel ? 'TOTAL AMOUNT' : 'AMOUNT'}
                       </td>
                       <td className="border border-slate-900 px-3 py-1.5 text-right font-mono text-sm">
                         {formatInrInteger(effectiveMainTotal)}
                       </td>
+                      <td className="border border-slate-900" />
                     </tr>
                   </tbody>
                 </table>
               </div>
 
-              {/* NOTE Footer */}
-              <div className="border border-t-0 border-slate-900 p-2.5 text-[11px] leading-relaxed bg-slate-50">
-                <span className="font-bold mr-1">NOTE-</span>
-                {mainSheet.notes.map((line, i) => (
-                  <div key={i} className={i === 0 ? 'inline' : 'pl-9'}>
-                    {line}
+              {/* Add Row Controls */}
+              <div className="flex flex-wrap items-center gap-2 py-2 border-x border-slate-900 px-2 bg-slate-50 font-sans">
+                {generatedMainSheet.isStainlessSteel ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleAddMainRow('BASKET')}
+                      className="flex items-center space-x-1 px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 rounded text-[11px] font-medium transition"
+                    >
+                      <Plus className="w-3 h-3 text-emerald-600" />
+                      <span>Add Basket Row</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAddMainRow('FITTING')}
+                      className="flex items-center space-x-1 px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 rounded text-[11px] font-medium transition"
+                    >
+                      <Plus className="w-3 h-3 text-sky-600" />
+                      <span>Add Fitting Row</span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleAddMainRow(null)}
+                    className="flex items-center space-x-1 px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 rounded text-[11px] font-medium transition"
+                  >
+                    <Plus className="w-3 h-3 text-emerald-600" />
+                    <span>Add Line Item</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Editable NOTE Footer */}
+              <div className="border border-slate-900 p-2.5 text-[11px] leading-relaxed bg-slate-50 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold">NOTE-</span>
+                  <button
+                    type="button"
+                    onClick={handleAddNote}
+                    className="font-sans text-[10px] text-sky-700 hover:text-sky-900 font-semibold flex items-center space-x-0.5"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add Note</span>
+                  </button>
+                </div>
+                {editableNotes.map((line, i) => (
+                  <div key={i} className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={line}
+                      onChange={(e) => handleUpdateNote(i, e.target.value)}
+                      aria-label={`Quotation note ${i + 1}`}
+                      className="flex-1 bg-transparent hover:bg-amber-50 focus:bg-amber-50 focus:outline-none px-1 py-0.5 rounded border border-transparent focus:border-amber-300"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteNote(i)}
+                      title="Remove note"
+                      className="text-slate-400 hover:text-red-600 p-0.5"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
                   </div>
                 ))}
               </div>
               <p className="text-[10px] text-slate-500 mt-2 font-sans">
-                Tip: Click any figure in the right column to adjust line amounts before printing or saving as PDF.
+                Click any header text, item description, serial number, amount, or note to edit directly. Totals recalculate automatically.
               </p>
             </div>
           </div>
         )}
 
-        {/* TAB 2: PAGE 2 UNIT-BY-UNIT CABINET BREAKDOWN */}
+        {/* TAB 2: PAGE 2 UNIT-BY-UNIT CABINET BREAKDOWN (FULLY EDITABLE) */}
         {activeTab === 'UNIT_BREAKDOWN' && (
           <div className="flex-1 overflow-y-auto p-6 bg-slate-950/60">
             <div className="max-w-3xl mx-auto bg-white text-slate-900 rounded-xl shadow-2xl border border-slate-300 p-6 sm:p-8 font-serif space-y-4">
@@ -799,34 +1150,108 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
                     {clientLocationInput ? ` (${clientLocationInput.toUpperCase()})` : ''}
                   </div>
                   <div className="text-slate-700 mt-0.5">
-                    Unit-by-Unit Kitchen Cabinet Quotation ({mainSheet.columnHeader} /{' '}
-                    {unitBreakdown.shutterFinish === 'ACRYLIC_GLASS' ? 'Acrylic' : 'Laminate'})
+                    Unit-by-Unit Kitchen Cabinet Quotation ({columnHeaderInput || generatedMainSheet.columnHeader} /{' '}
+                    {generatedUnitBreakdown.shutterFinish === 'ACRYLIC_GLASS' ? 'Acrylic' : 'Laminate'})
                   </div>
                 </div>
-                <div className="font-semibold">Date: {todayFormatted}</div>
+                <div className="font-semibold">Date: {quoteDateInput}</div>
               </div>
 
-              {unitBreakdown.units.map((unit) => (
-                <table key={unit.srNo} className="w-full border-collapse border border-slate-900 text-xs">
+              {unitTotals.units.map((unit, uIdx) => (
+                <table key={unit._uid || uIdx} className="w-full border-collapse border border-slate-900 text-xs">
                   <tbody>
                     <tr className="bg-slate-100 font-bold">
-                      <td className="border border-slate-900 px-2 py-1.5 text-center w-14">{unit.srNo}</td>
-                      <td className="border border-slate-900 px-3 py-1.5">
-                        {unit.title}{' '}
-                        <span className="font-normal text-[11px] text-slate-600">
-                          ({unit.moduleCount} module{unit.moduleCount > 1 ? 's' : ''})
-                        </span>
+                      <td className="border border-slate-900 px-1 py-1 text-center w-14">
+                        <input
+                          type="text"
+                          value={unit.srNo}
+                          onChange={(e) => handleUpdateUnitField(uIdx, 'srNo', e.target.value)}
+                          aria-label={`Unit serial ${uIdx + 1}`}
+                          className="w-full text-center font-bold bg-transparent focus:bg-amber-50 focus:outline-none rounded"
+                        />
                       </td>
-                      <td className="border border-slate-900 px-3 py-1.5 w-36" />
+                      <td className="border border-slate-900 px-2 py-1">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={unit.title}
+                            onChange={(e) => handleUpdateUnitField(uIdx, 'title', e.target.value)}
+                            aria-label={`Unit title ${uIdx + 1}`}
+                            className="flex-1 font-bold bg-transparent focus:bg-amber-50 focus:outline-none px-1 rounded uppercase"
+                          />
+                          <label className="flex items-center gap-1 font-sans text-[10px] font-normal text-slate-600">
+                            <span>Modules:</span>
+                            <input
+                              type="number"
+                              min={1}
+                              value={unit.moduleCount}
+                              onChange={(e) => handleUpdateUnitField(uIdx, 'moduleCount', e.target.value)}
+                              className="w-11 px-1 py-0.5 border border-slate-300 rounded bg-white text-center text-slate-800"
+                            />
+                          </label>
+                        </div>
+                      </td>
+                      <td className="border border-slate-900 px-2 py-1 w-36 text-right font-sans">
+                        <button
+                          type="button"
+                          onClick={() => handleAddUnitSubItem(uIdx)}
+                          className="text-[10px] text-emerald-700 hover:text-emerald-900 font-semibold inline-flex items-center gap-0.5"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>Add Item</span>
+                        </button>
+                      </td>
+                      <td className="border border-slate-900 px-1 py-1 text-center w-8">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteUnitBlock(uIdx)}
+                          title="Remove unit block"
+                          aria-label={`Delete unit ${unit.title}`}
+                          className="text-slate-400 hover:text-red-600 p-0.5"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
                     </tr>
-                    {unit.items.map((it) => (
-                      <tr key={it.code}>
-                        <td className="border border-slate-900 px-2 py-1" />
-                        <td className="border border-slate-900 px-3 py-1">
-                          {it.code} {it.label}
+                    {unit.items.map((it, itemIdx) => (
+                      <tr key={it._uid || itemIdx} className="hover:bg-amber-50/40">
+                        <td className="border border-slate-900 px-2 py-0.5" />
+                        <td className="border border-slate-900 px-2 py-0.5">
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="text"
+                              value={it.code}
+                              onChange={(e) => handleUpdateUnitSubItem(uIdx, itemIdx, 'code', e.target.value)}
+                              aria-label={`Sub-item code ${uIdx + 1}-${itemIdx + 1}`}
+                              className="w-8 bg-transparent focus:bg-amber-50 focus:outline-none text-center rounded"
+                            />
+                            <input
+                              type="text"
+                              value={it.label}
+                              onChange={(e) => handleUpdateUnitSubItem(uIdx, itemIdx, 'label', e.target.value)}
+                              aria-label={`Sub-item label ${uIdx + 1}-${itemIdx + 1}`}
+                              className="flex-1 bg-transparent focus:bg-amber-50 focus:outline-none px-1 rounded"
+                            />
+                          </div>
                         </td>
-                        <td className="border border-slate-900 px-3 py-1 text-right font-mono">
-                          {formatInrInteger(it.amount)}
+                        <td className="border border-slate-900 px-2 py-0.5 text-right font-mono">
+                          <input
+                            type="text"
+                            value={it.amount}
+                            onChange={(e) => handleUpdateUnitSubItem(uIdx, itemIdx, 'amount', e.target.value)}
+                            aria-label={`Amount for ${it.label}`}
+                            className="w-full text-right bg-transparent hover:bg-amber-50 focus:bg-amber-50 focus:outline-none px-1 rounded font-mono text-slate-900"
+                          />
+                        </td>
+                        <td className="border border-slate-900 px-1 py-0.5 text-center">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteUnitSubItem(uIdx, itemIdx)}
+                            title="Remove sub-item"
+                            className="text-slate-400 hover:text-red-600 p-0.5"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -838,10 +1263,22 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
                       <td className="border border-slate-900 px-3 py-1 text-right font-mono">
                         {formatInrInteger(unit.subtotal)}
                       </td>
+                      <td className="border border-slate-900" />
                     </tr>
                   </tbody>
                 </table>
               ))}
+
+              <div className="font-sans">
+                <button
+                  type="button"
+                  onClick={handleAddUnitBlock}
+                  className="flex items-center space-x-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 rounded-lg text-xs font-semibold transition"
+                >
+                  <Plus className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Add Unit Block (e.g., Kitchen Loft, Refrigerator Unit, Service Counter)</span>
+                </button>
+              </div>
 
               <table className="w-full border-collapse border border-slate-900 text-xs">
                 <tbody>
@@ -850,7 +1287,7 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
                       COMBINED UNIT BREAKDOWN TOTAL
                     </td>
                     <td className="border border-slate-900 px-3 py-2 text-right font-mono text-sm w-36">
-                      {formatInrInteger(unitBreakdown.grandTotal)}
+                      {formatInrInteger(unitTotals.grandTotal)}
                     </td>
                   </tr>
                 </tbody>
@@ -1162,9 +1599,9 @@ export const QuotationsModal = ({ projectId, designId, design, project, isOpen, 
         <div className="px-6 py-3 bg-slate-900 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
           <span>
             {activeTab === 'MAIN_SHEET'
-              ? `${mainSheet.columnHeader} Quotation • ${mainSheet.rows.length} line items • Total ₹${formatInrInteger(effectiveMainTotal)}`
+              ? `${columnHeaderInput || generatedMainSheet.columnHeader} Quotation • ${editableRows.length} line items • Total ₹${formatInrInteger(effectiveMainTotal)}`
               : activeTab === 'UNIT_BREAKDOWN'
-                ? `${unitBreakdown.units.length} Unit Groups • Total ₹${formatInrInteger(unitBreakdown.grandTotal)}`
+                ? `${unitTotals.units.length} Unit Groups • Total ₹${formatInrInteger(unitTotals.grandTotal)}`
                 : `${quotations.length} Saved Database Record(s)`}
           </span>
           <button

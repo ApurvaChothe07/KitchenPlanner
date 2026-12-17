@@ -609,6 +609,75 @@ export const formatInrInteger = (val) => {
 };
 
 /**
+ * Create a new editable row for Page 1 Main Quotation Sheet.
+ */
+export const createEmptyQuotationRow = (existingRows = [], section = null) => {
+  const rows = Array.isArray(existingRows) ? existingRows : [];
+  if (section === 'BASKET' || section === 'FITTING') {
+    const sectionCount = rows.filter((r) => r.section === section).length;
+    return {
+      srNo: section === 'BASKET' ? `${sectionCount + 1})` : '',
+      subLabel: section === 'FITTING' ? `${String.fromCharCode(97 + sectionCount)})` : 'a)',
+      particular: section === 'BASKET' ? 'Custom SS Basket' : 'Additional Fitting / Work',
+      amount: 0,
+      section
+    };
+  }
+  const numberedCount = rows.filter((r) => !r.isHeader).length;
+  return {
+    srNo: `${numberedCount + 1})`,
+    particular: 'Custom Kitchen Particular',
+    amount: 0
+  };
+};
+
+/**
+ * Create a new editable sub-item inside a Page 2 Unit block.
+ */
+export const createEmptyUnitSubItem = (existingItems = []) => {
+  const count = Array.isArray(existingItems) ? existingItems.length : 0;
+  return {
+    code: `${String.fromCharCode(97 + Math.min(25, count))})`,
+    label: 'Custom Component',
+    amount: 0
+  };
+};
+
+/**
+ * Create a new editable Unit card for Page 2 Unit-by-Unit Breakdown.
+ */
+export const createEmptyUnitBlock = (existingUnits = [], shutterFinish = 'LAMINATE') => {
+  const count = Array.isArray(existingUnits) ? existingUnits.length : 0;
+  const isAcrylic = shutterFinish === 'ACRYLIC_GLASS';
+  return {
+    srNo: `${count + 1})`,
+    title: 'KITCHEN LOFT / CUSTOM UNIT',
+    moduleCount: 1,
+    items: [
+      { code: 'a)', label: isAcrylic ? 'Acrylic shutter' : 'Laminate shutter', amount: 0 },
+      { code: 'b)', label: isAcrylic ? 'Carcase Acrylic' : 'Carcase Laminate', amount: 0 },
+      { code: 'c)', label: 'Carcase White', amount: 0 },
+      { code: 'd)', label: 'Handle', amount: 0 },
+      { code: 'e)', label: 'Hardware & Fittings', amount: 0 }
+    ],
+    subtotal: 0
+  };
+};
+
+/**
+ * Recompute per-unit subtotals and overall grand total after inline user edits.
+ */
+export const recomputeUnitBreakdownTotals = (units = []) => {
+  const normalized = (Array.isArray(units) ? units : []).map((unit) => {
+    const items = Array.isArray(unit.items) ? unit.items : [];
+    const subtotal = items.reduce((sum, it) => sum + (Number(it.amount) || 0), 0);
+    return { ...unit, items, subtotal };
+  });
+  const grandTotal = normalized.reduce((sum, u) => sum + u.subtotal, 0);
+  return { units: normalized, grandTotal };
+};
+
+/**
  * Generate a crisp architectural line-art SVG (black-on-white CAD perspective sketch)
  * matching the top drawing on every reference quotation page.
  */

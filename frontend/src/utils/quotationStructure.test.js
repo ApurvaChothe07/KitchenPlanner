@@ -4,7 +4,11 @@ import {
   analyzeDesignForQuotation,
   buildMainQuotationSheet,
   buildUnitBreakdownSheet,
-  buildKitchenLineArtSvg
+  buildKitchenLineArtSvg,
+  createEmptyQuotationRow,
+  createEmptyUnitSubItem,
+  createEmptyUnitBlock,
+  recomputeUnitBreakdownTotals
 } from './quotationStructure.js';
 
 console.log('Running Indian Modular Kitchen Quotation Structure Verification...');
@@ -70,5 +74,17 @@ assert.strictEqual(breakdown.grandTotal, unitSum);
   const svg = buildKitchenLineArtSvg({ ...sampleDesign, layoutType });
   assert.ok(svg.startsWith('<svg') && svg.includes('</svg>'));
 });
+
+// 6. Editable row & unit helpers recompute subtotals & grand totals accurately
+const addedRow = createEmptyQuotationRow(sleekSheet.rows);
+assert.strictEqual(addedRow.srNo, `${sleekSheet.rows.length + 1})`);
+const newUnit = createEmptyUnitBlock(breakdown.units, 'ACRYLIC_GLASS');
+assert.strictEqual(newUnit.srNo, `${breakdown.units.length + 1})`);
+newUnit.items.push(createEmptyUnitSubItem(newUnit.items));
+newUnit.items[0].amount = 12000;
+newUnit.items[newUnit.items.length - 1].amount = 3000;
+const recomputed = recomputeUnitBreakdownTotals([...breakdown.units, newUnit]);
+assert.strictEqual(recomputed.units[recomputed.units.length - 1].subtotal, 15000);
+assert.strictEqual(recomputed.grandTotal, breakdown.grandTotal + 15000);
 
 console.log('ALL QUOTATION STRUCTURE TESTS PASSED SUCCESSFULLY!');
