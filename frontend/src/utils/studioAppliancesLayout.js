@@ -305,10 +305,27 @@ export const computeStudioApplianceLayout = (
   // ------------------------------------------------------------------
   // 0. EXPLICITLY PLACED APPLIANCES (Synced from 2D / 3D / Studio Drop)
   // ------------------------------------------------------------------
-  placedAppliances.forEach((app) => {
+  placedAppliances.forEach((app, idx) => {
     const tr = getAppliance3DTransform(app, roomWidthMm, roomLengthMm);
     const [wM, hM, dM] = tr.dimensions;
     const fp = getRotatedWorldFootprint(wM, dM, tr.rotationY);
+
+    // Register placed appliance volume in virtual collision registry so
+    // auto-spawned floor bays (fridge, tall oven, dishwasher, stove console) never overlap it!
+    tempPlacedVirtualCabs.push({
+      id: -91000 - idx,
+      cabinetType: app.kind === 'chimney' ? 'WALL' : 'BASE',
+      posX: app.posX || 0,
+      posY: app.posY || 0,
+      posZ: app.kind === 'chimney' ? app.posZ ?? 1560 : app.posZ || 0,
+      widthMm: app.widthMm || 600,
+      depthMm: app.depthMm || 500,
+      heightMm:
+        app.kind === 'chimney'
+          ? Math.max(400, roomHeightMm - (app.posZ ?? 1560))
+          : app.heightMm || 860,
+      rotation: app.rotation || 0
+    });
 
     if (app.kind === 'fridge' || app.kind === 'dishwasher') {
       obstacleRectsM.push({

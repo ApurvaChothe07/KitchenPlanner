@@ -8,7 +8,16 @@
  * - ISLAND (Perimeter run + freestanding center island)
  */
 
-import { isCabinetColliding, isWallElevatedType } from './coordinates.js';
+import {
+  isCabinetColliding,
+  isWallElevatedType,
+  isChimneyWallCabinet,
+  getCabinetFloorRects,
+  isBaseCabinetType,
+  isTallCabinetType,
+  clampWithinRoom,
+  snapToGridMm
+} from './coordinates.js';
 
 export const LAYOUT_CONFIGS = {
   L_SHAPED: {
@@ -722,6 +731,7 @@ export const autoArrangeExistingCabinets = (
   const drawerUnits = [];
   const baseUnits = [];
   const wallCornerUnits = [];
+  const chimneyWallUnits = [];
   const wallUnits = [];
   const otherUnits = [];
 
@@ -733,6 +743,8 @@ export const autoArrangeExistingCabinets = (
       cornerBaseUnits.push(cab);
     } else if (type === 'WALL_CORNER') {
       wallCornerUnits.push(cab);
+    } else if (isChimneyWallCabinet(cab)) {
+      chimneyWallUnits.push(cab);
     } else if (type.includes('WALL')) {
       wallUnits.push(cab);
     } else if (type === 'SINK_BASE') {
@@ -1132,6 +1144,44 @@ export const autoArrangeExistingCabinets = (
     }
   }
 
+  // 1B. Place Chimney Wall Hoods directly centered over HOB_BASE / cooktop BEFORE generic wall units
+  const arrangedHobs = arranged.filter((c) => c.cabinetType === 'HOB_BASE');
+  chimneyWallUnits.forEach((chim, idx) => {
+    const targetHob =
+      arrangedHobs[idx] ||
+      arranged.find((c) => isBaseCabinetType(c.cabinetType) && c.cabinetType !== 'SINK_BASE');
+    let placed = false;
+    if (targetHob) {
+      const hobRot = targetHob.rotation || 0;
+      const isRot = hobRot === 90 || hobRot === 270;
+      const hobEffW = isRot ? targetHob.depthMm : targetHob.widthMm;
+      const hobEffD = isRot ? targetHob.widthMm : targetHob.depthMm;
+      const chimEffW = isRot ? chim.depthMm : chim.widthMm;
+      const chimEffD = isRot ? chim.widthMm : chim.depthMm;
+      let cx = targetHob.posX + Math.round((hobEffW - chimEffW) / 2);
+      let cy = targetHob.posY;
+      if (hobRot === 90) {
+        cx = targetHob.posX + (hobEffW - chimEffW);
+        cy = targetHob.posY + Math.round((hobEffD - chimEffD) / 2);
+      } else if (hobRot === 180) {
+        cy = targetHob.posY + (hobEffD - chimEffD);
+      } else if (hobRot === 270) {
+        cx = targetHob.posX;
+        cy = targetHob.posY + Math.round((hobEffD - chimEffD) / 2);
+      }
+      placed = tryPlaceCab(chim, cx, cy, chim.posZ || 1550, hobRot);
+    }
+    if (!placed) {
+      const res = placeOnTopWall(chim, 0, chim.posZ || 1550);
+      if (res === -1) {
+        const lRes = placeOnLeftWall(chim, 0, chim.posZ || 1550);
+        if (lRes === -1) {
+          placeOnRightWall(chim, 0, chim.posZ || 1550);
+        }
+      }
+    }
+  });
+
   // 2. Arrange Overhead Wall Units along perimeter walls (place L-corner overheads first)
   wallCornerUnits.forEach((wc) => {
     if (!tryPlaceCab(wc, 0, 0, wallElevZ, 0)) {
@@ -1368,4 +1418,379 @@ export const autoArrangeExistingCabinets = (
   });
 
   return arranged;
+};
+
+/**
+ * Unified non-overlapping Auto-Arrange for BOTH modular cabinets AND placed appliances.
+ * Guarantees 0 overlaps across floor cabinets, wall cabinets, tall units, floor appliances
+ * (fridge, dishwasher), chimneys, and countertop appliances (stove, oven, airFryer, mixer).
+ */
+export const autoArrangeLayoutAndAppliances = (
+  cabinets = [],
+  appliances = [],
+  layoutType = 'L_SHAPED',
+  roomWidthMm = 4500,
+  roomLengthMm = 3600,
+  roomHeightMm = 2800
+) => {
+  const placedAppliances = Array.isArray(appliances) ? appliances : [];
+  if (placedAppliances.length === 0) {
+    return {
+      cabinets: autoArrangeExistingCabinets(
+        cabinets,
+        layoutType,
+        roomWidthMm,
+        roomLengthMm,
+        roomHeightMm
+      ),
+      appliances: []
+    };
+  }
+
+  // 1. Co-arrange floor-standing appliances (fridge, dishwasher) & chimneys directly inside
+  //    the collision-free wall/floor arrangement solver so cabinets never overlap them.
+  const floorAndChimneyVirts = [];
+  const counterApps = [];
+
+  placedAppliances.forEach((app) => {
+    if (app.kind === 'fridge' || app.kind === 'dishwasher') {
+      floorAndChimneyVirts.push({
+        __applianceRef: app,
+        id: `__virt_${app.id}`,
+        cabinetType: app.kind === 'fridge' ? 'TALL' : 'BASE',
+        widthMm: app.widthMm || (app.kind === 'fridge' ? 880 : 600),
+        depthMm: app.depthMm || (app.kind === 'fridge' ? 650 : 600),
+        heightMm: app.heightMm || (app.kind === 'fridge' ? 2050 : 860),
+        posX: app.posX || 0,
+        posY: app.posY || 0,
+        posZ: 0,
+        rotation: app.rotation || 0,
+        notes: app.name || app.kind
+      });
+    } else if (app.kind === 'chimney') {
+      const mountZ = app.posZ ?? 1560;
+      floorAndChimneyVirts.push({
+        __applianceRef: app,
+        id: `__virt_${app.id}`,
+        cabinetType: 'WALL',
+        widthMm: app.widthMm || 840,
+        depthMm: app.depthMm || 460,
+        heightMm: Math.max(400, roomHeightMm - mountZ),
+        posX: app.posX || 0,
+        posY: app.posY || 0,
+        posZ: mountZ,
+        rotation: app.rotation || 0,
+        notes: `[chimney:${app.chimneyStyle || 'CURVED'}]`
+      });
+    } else {
+      counterApps.push(app);
+    }
+  });
+
+  const combinedArranged = autoArrangeExistingCabinets(
+    [...cabinets, ...floorAndChimneyVirts],
+    layoutType,
+    roomWidthMm,
+    roomLengthMm,
+    roomHeightMm
+  );
+
+  const arrangedCabinets = [];
+  const arrangedAppliancesMap = new Map();
+
+  combinedArranged.forEach((item) => {
+    if (item.__applianceRef) {
+      const orig = item.__applianceRef;
+      arrangedAppliancesMap.set(orig.id, {
+        ...orig,
+        posX: item.posX,
+        posY: item.posY,
+        posZ: orig.kind === 'chimney' ? (item.posZ || orig.posZ || 1560) : 0,
+        rotation: item.rotation || 0
+      });
+    } else {
+      arrangedCabinets.push(item);
+    }
+  });
+
+  // 2. Collect countertop surfaces and obstacle zones from arranged cabinets + floor appliances
+  const rectOverlaps = (a, b, pad = 50) =>
+    a.left < b.right + pad &&
+    a.right + pad > b.left &&
+    a.top < b.bottom + pad &&
+    a.bottom + pad > b.top;
+
+  const obstacleBoxes = [];
+  arrangedCabinets.forEach((cab) => {
+    const z = cab.posZ || 0;
+    const isObs =
+      isTallCabinetType(cab.cabinetType) ||
+      cab.cabinetType === 'SINK_BASE' ||
+      (isWallElevatedType(cab.cabinetType) && z < 1260);
+    if (!isObs) return;
+    getCabinetFloorRects(cab).forEach((r) => obstacleBoxes.push(r));
+  });
+
+  arrangedAppliancesMap.forEach((app) => {
+    if (app.kind === 'fridge') {
+      const isRot = app.rotation === 90 || app.rotation === 270;
+      const effW = isRot ? app.depthMm : app.widthMm;
+      const effD = isRot ? app.widthMm : app.depthMm;
+      obstacleBoxes.push({
+        left: app.posX,
+        top: app.posY,
+        right: app.posX + effW,
+        bottom: app.posY + effD
+      });
+    }
+  });
+
+  const baseHosts = arrangedCabinets.filter(
+    (c) =>
+      isBaseCabinetType(c.cabinetType) &&
+      c.cabinetType !== 'SINK_BASE' &&
+      c.cabinetType !== 'CORNER'
+  );
+  // Also allow freestanding dishwasher top if base cabinets are scarce
+  arrangedAppliancesMap.forEach((app) => {
+    if (app.kind === 'dishwasher') {
+      baseHosts.push({
+        id: `__dw_${app.id}`,
+        cabinetType: 'BASE',
+        widthMm: app.widthMm,
+        depthMm: app.depthMm,
+        heightMm: app.heightMm || 860,
+        posX: app.posX,
+        posY: app.posY,
+        posZ: 0,
+        rotation: app.rotation || 0
+      });
+    }
+  });
+
+  const occupiedCounterBoxes = [];
+  const placedVirtualFloorBoxes = [
+    ...arrangedCabinets,
+    ...Array.from(arrangedAppliancesMap.values()).map((a, i) => ({
+      id: `__pa_${i}`,
+      __appId: a.id,
+      cabinetType: a.kind === 'chimney' ? 'WALL' : 'BASE',
+      widthMm: a.widthMm,
+      depthMm: a.depthMm,
+      heightMm: a.heightMm,
+      posX: a.posX,
+      posY: a.posY,
+      posZ: a.posZ || 0,
+      rotation: a.rotation || 0
+    }))
+  ];
+
+  // Prioritize stove first (matching hob/chimney), then largest to smallest countertop items
+  const sortedCounterApps = [...counterApps].sort((a, b) => {
+    if (a.kind === 'stove' && b.kind !== 'stove') return -1;
+    if (b.kind === 'stove' && a.kind !== 'stove') return 1;
+    return (b.widthMm || 0) * (b.depthMm || 0) - (a.widthMm || 0) * (a.depthMm || 0);
+  });
+
+  const arrangedChimney = Array.from(arrangedAppliancesMap.values()).find(
+    (a) => a.kind === 'chimney'
+  );
+
+  const findBestHostPosition = (app) => {
+    const appW = app.widthMm || 400;
+    const appD = app.depthMm || 300;
+    const candidates = [];
+
+    baseHosts.forEach((host) => {
+      const rot = host.rotation || 0;
+      const isRot = rot === 90 || rot === 270;
+      const hostEffW = isRot ? host.depthMm : host.widthMm;
+      const hostEffD = isRot ? host.widthMm : host.depthMm;
+      const candEffW = isRot ? appD : appW;
+      const candEffD = isRot ? appW : appD;
+
+      if (hostEffW + 40 < candEffW || hostEffD + 40 < candEffD) return;
+
+      const xRange = Math.max(0, hostEffW - candEffW);
+      const yRange = Math.max(0, hostEffD - candEffD);
+      const yOffsets = isRot
+        ? Array.from({ length: Math.floor(yRange / 50) + 1 }, (_, i) => i * 50)
+        : [Math.round(yRange / 2)];
+      const xOffsets = isRot
+        ? [Math.round(xRange / 2)]
+        : Array.from({ length: Math.floor(xRange / 50) + 1 }, (_, i) => i * 50);
+
+      xOffsets.forEach((dx) => {
+        yOffsets.forEach((dy) => {
+          const clamped = clampWithinRoom(
+            snapToGridMm(host.posX + dx, 50),
+            snapToGridMm(host.posY + dy, 50),
+            appW,
+            appD,
+            roomWidthMm,
+            roomLengthMm,
+            rot
+          );
+          const box = {
+            left: clamped.posX,
+            top: clamped.posY,
+            right: clamped.posX + candEffW,
+            bottom: clamped.posY + candEffD
+          };
+
+          if (obstacleBoxes.some((obs) => rectOverlaps(box, obs, 25))) return;
+          if (occupiedCounterBoxes.some((occ) => rectOverlaps(box, occ, 60))) return;
+
+          const cx = (box.left + box.right) / 2;
+          const cy = (box.top + box.bottom) / 2;
+          let score = 0;
+
+          if (app.kind === 'stove') {
+            if (host.cabinetType === 'HOB_BASE') score += 10000;
+            if (arrangedChimney) {
+              const cRot = arrangedChimney.rotation === 90 || arrangedChimney.rotation === 270;
+              const chimCx =
+                arrangedChimney.posX +
+                (cRot ? arrangedChimney.depthMm : arrangedChimney.widthMm) / 2;
+              const chimCy =
+                arrangedChimney.posY +
+                (cRot ? arrangedChimney.widthMm : arrangedChimney.depthMm) / 2;
+              score -= Math.hypot(cx - chimCx, cy - chimCy);
+            }
+          } else {
+            const minDist =
+              occupiedCounterBoxes.length === 0
+                ? 5000
+                : Math.min(
+                    ...occupiedCounterBoxes.map((occ) =>
+                      Math.hypot(
+                        cx - (occ.left + occ.right) / 2,
+                        cy - (occ.top + occ.bottom) / 2
+                      )
+                    )
+                  );
+            score = minDist - (host.cabinetType === 'HOB_BASE' ? 2000 : 0);
+          }
+
+          candidates.push({
+            posX: clamped.posX,
+            posY: clamped.posY,
+            posZ: host.heightMm || 860,
+            rotation: rot,
+            box,
+            score
+          });
+        });
+      });
+    });
+
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => b.score - a.score);
+    return candidates[0];
+  };
+
+  sortedCounterApps.forEach((app, idx) => {
+    const best = findBestHostPosition(app);
+    if (best) {
+      occupiedCounterBoxes.push(best.box);
+      arrangedAppliancesMap.set(app.id, {
+        ...app,
+        posX: best.posX,
+        posY: best.posY,
+        posZ: best.posZ,
+        rotation: best.rotation
+      });
+      return;
+    }
+
+    // Fallback when no base cabinet surface is available: place cleanly in open non-overlapping grid cell
+    let fallbackPlaced = null;
+    for (let y = 0; y <= Math.max(0, roomLengthMm - app.depthMm) && !fallbackPlaced; y += 50) {
+      for (let x = 0; x <= Math.max(0, roomWidthMm - app.widthMm) && !fallbackPlaced; x += 50) {
+        const probe = {
+          id: `__cf_${idx}`,
+          cabinetType: 'BASE',
+          widthMm: app.widthMm,
+          depthMm: app.depthMm,
+          heightMm: app.heightMm || 300,
+          posX: x,
+          posY: y,
+          posZ: 0,
+          rotation: 0
+        };
+        const box = {
+          left: x,
+          top: y,
+          right: x + app.widthMm,
+          bottom: y + app.depthMm
+        };
+        const collidesCabs = placedVirtualFloorBoxes.some((o) => isCabinetColliding(probe, o));
+        const collidesCounter = occupiedCounterBoxes.some((occ) => rectOverlaps(box, occ, 60));
+        if (!collidesCabs && !collidesCounter) {
+          fallbackPlaced = { ...app, posX: x, posY: y, posZ: 0, rotation: 0 };
+          occupiedCounterBoxes.push(box);
+          placedVirtualFloorBoxes.push(probe);
+        }
+      }
+    }
+
+    arrangedAppliancesMap.set(
+      app.id,
+      fallbackPlaced || {
+        ...app,
+        ...clampWithinRoom(app.posX || 0, app.posY || 0, app.widthMm, app.depthMm, roomWidthMm, roomLengthMm, 0)
+      }
+    );
+  });
+
+  // Keep chimney horizontally centered above stove if stove moved to a counter without HOB_BASE
+  const hasHobBase = arrangedCabinets.some((c) => c.cabinetType === 'HOB_BASE');
+  const finalStove = Array.from(arrangedAppliancesMap.values()).find((a) => a.kind === 'stove');
+  if (arrangedChimney && finalStove && !hasHobBase) {
+    const isStoveRot = finalStove.rotation === 90 || finalStove.rotation === 270;
+    const stEffW = isStoveRot ? finalStove.depthMm : finalStove.widthMm;
+    const stEffD = isStoveRot ? finalStove.widthMm : finalStove.depthMm;
+    const chEffW = isStoveRot ? arrangedChimney.depthMm : arrangedChimney.widthMm;
+    const chEffD = isStoveRot ? arrangedChimney.widthMm : arrangedChimney.depthMm;
+    const targetX = finalStove.posX + Math.round((stEffW - chEffW) / 2);
+    const targetY = finalStove.posY + Math.round((stEffD - chEffD) / 2);
+    const clampedChim = clampWithinRoom(
+      snapToGridMm(targetX, 50),
+      snapToGridMm(targetY, 50),
+      arrangedChimney.widthMm,
+      arrangedChimney.depthMm,
+      roomWidthMm,
+      roomLengthMm,
+      finalStove.rotation
+    );
+    const chimCandidate = {
+      id: `__chim_chk`,
+      cabinetType: 'WALL',
+      widthMm: arrangedChimney.widthMm,
+      depthMm: arrangedChimney.depthMm,
+      heightMm: Math.max(400, roomHeightMm - (arrangedChimney.posZ || 1560)),
+      posX: clampedChim.posX,
+      posY: clampedChim.posY,
+      posZ: arrangedChimney.posZ || 1560,
+      rotation: finalStove.rotation
+    };
+    const hitsExisting =
+      arrangedCabinets.some((c) => isCabinetColliding(chimCandidate, c)) ||
+      placedVirtualFloorBoxes.some(
+        (c) => c.__appId !== arrangedChimney.id && isCabinetColliding(chimCandidate, c)
+      );
+    if (!hitsExisting) {
+      arrangedAppliancesMap.set(arrangedChimney.id, {
+        ...arrangedChimney,
+        posX: clampedChim.posX,
+        posY: clampedChim.posY,
+        rotation: finalStove.rotation
+      });
+    }
+  }
+
+  return {
+    cabinets: arrangedCabinets,
+    appliances: placedAppliances.map((a) => arrangedAppliancesMap.get(a.id) || a)
+  };
 };

@@ -8,6 +8,11 @@ import {
   getAppliance3DTransform,
   from3DCoordinatesForAppliance
 } from './applianceHelpers.js';
+import { isCabinetColliding } from './coordinates.js';
+import {
+  generateLayoutCabinets,
+  autoArrangeLayoutAndAppliances
+} from './layoutTemplates.js';
 
 console.log('Running Appliance Helpers & 2D/3D Sync Unit Tests...');
 
@@ -84,4 +89,83 @@ assert.strictEqual(
 );
 
 console.log('✓ Appliance catalog, metadata serialization, countertop snapping, and 2D<->3D roundtrip verified');
+
+// 6. Auto-Arrange must resolve overlapping appliances across all 5 layouts AND empty rooms
+const overlappingAll7 = APPLIANCE_CATALOG.map((spec, idx) => ({
+  ...createPlacedAppliance(spec, { posX: 0, posY: 0 }, sampleDesign),
+  id: `overlap_${idx}`
+}));
+
+['STRAIGHT', 'L_SHAPED', 'U_SHAPED', 'PARALLEL', 'ISLAND'].forEach((layout) => {
+  const starters = generateLayoutCabinets(layout, 4500, 3600, 2800);
+  const { cabinets: arrCabs, appliances: arrApps } = autoArrangeLayoutAndAppliances(
+    starters,
+    overlappingAll7,
+    layout,
+    4500,
+    3600,
+    2800
+  );
+  assert.strictEqual(arrApps.length, 7, `All 7 appliances preserved in ${layout}`);
+
+  const appBoxes = arrApps.map((a) => ({
+    id: a.id,
+    cabinetType: a.kind === 'chimney' ? 'WALL' : 'BASE',
+    widthMm: a.widthMm,
+    depthMm: a.depthMm,
+    heightMm: a.heightMm,
+    posX: a.posX,
+    posY: a.posY,
+    posZ: a.posZ || 0,
+    rotation: a.rotation || 0
+  }));
+
+  for (let i = 0; i < appBoxes.length; i++) {
+    for (let j = i + 1; j < appBoxes.length; j++) {
+      assert.strictEqual(
+        isCabinetColliding(appBoxes[i], appBoxes[j]),
+        false,
+        `Appliances ${arrApps[i].kind} and ${arrApps[j].kind} must not overlap after Auto-Arrange in ${layout}`
+      );
+    }
+    arrCabs.forEach((cab) => {
+      assert.strictEqual(
+        isCabinetColliding(appBoxes[i], cab),
+        false,
+        `Appliance ${arrApps[i].kind} must not collide with cabinet ${cab.cabinetType} in ${layout}`
+      );
+    });
+  }
+});
+
+// Empty room with 7 stacked appliances -> zero overlaps after Auto-Arrange
+const { appliances: emptyRoomApps } = autoArrangeLayoutAndAppliances(
+  [],
+  overlappingAll7,
+  'L_SHAPED',
+  4500,
+  3600,
+  2800
+);
+const emptyBoxes = emptyRoomApps.map((a) => ({
+  id: a.id,
+  cabinetType: a.kind === 'chimney' ? 'WALL' : 'BASE',
+  widthMm: a.widthMm,
+  depthMm: a.depthMm,
+  heightMm: a.heightMm,
+  posX: a.posX,
+  posY: a.posY,
+  posZ: a.posZ || 0,
+  rotation: a.rotation || 0
+}));
+for (let i = 0; i < emptyBoxes.length; i++) {
+  for (let j = i + 1; j < emptyBoxes.length; j++) {
+    assert.strictEqual(
+      isCabinetColliding(emptyBoxes[i], emptyBoxes[j]),
+      false,
+      `Empty-room auto-arranged ${emptyRoomApps[i].kind} & ${emptyRoomApps[j].kind} must not overlap`
+    );
+  }
+}
+console.log('✓ Zero-overlap Auto-Arrange verified for all 7 appliances across all 5 layouts and empty rooms');
 console.log('\nALL APPLIANCE HELPER TESTS PASSED SUCCESSFULLY!');

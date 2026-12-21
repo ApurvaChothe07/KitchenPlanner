@@ -18,7 +18,11 @@ import {
   generateApplianceId,
   getApplianceSpec
 } from '../../utils/applianceHelpers';
-import { generateLayoutCabinets, autoArrangeExistingCabinets } from '../../utils/layoutTemplates';
+import {
+  generateLayoutCabinets,
+  autoArrangeExistingCabinets,
+  autoArrangeLayoutAndAppliances
+} from '../../utils/layoutTemplates';
 import { RealisticVisualizer } from '../studio/RealisticVisualizer';
 import { AlertCircle } from 'lucide-react';
 
@@ -132,39 +136,52 @@ export const KitchenEditor = ({
     setIsDirty(true);
   };
 
-  // Auto-Arrange ALL Cabinets (including newly added components) into selected Layout Shape
+  // Auto-Arrange ALL Cabinets AND Placed Appliances cleanly with zero overlaps
   const handleAutoArrange = () => {
-    // If canvas is completely empty, generate starter cabinets for selected shape
+    const currentAppliances = getDesignAppliances(design);
+
+    // If no cabinets exist yet, generate starter cabinets AND arrange any placed appliances onto them
     if (!design.cabinets || design.cabinets.length === 0) {
-      const arranged = generateLayoutCabinets(
+      const starters = generateLayoutCabinets(
         design.layoutType,
         design.roomWidthMm,
         design.roomLengthMm,
         design.roomHeightMm
       );
-      setDesign((prev) => ({
-        ...prev,
-        cabinets: arranged
-      }));
+      const { cabinets: arrangedCabs, appliances: arrangedApps } =
+        autoArrangeLayoutAndAppliances(
+          starters,
+          currentAppliances,
+          design.layoutType,
+          design.roomWidthMm,
+          design.roomLengthMm,
+          design.roomHeightMm
+        );
+      setDesign((prev) =>
+        withDesignAppliances({ ...prev, cabinets: arrangedCabs }, arrangedApps)
+      );
       setSelectedCabinetId(null);
+      setSelectedApplianceId(null);
       setIsDirty(true);
       return;
     }
 
-    // Seamlessly arrange all existing and added components along active walls
-    const arranged = autoArrangeExistingCabinets(
-      design.cabinets,
-      design.layoutType,
-      design.roomWidthMm,
-      design.roomLengthMm,
-      design.roomHeightMm
-    );
+    // Seamlessly arrange all existing and added cabinets + appliances along active walls
+    const { cabinets: arrangedCabs, appliances: arrangedApps } =
+      autoArrangeLayoutAndAppliances(
+        design.cabinets,
+        currentAppliances,
+        design.layoutType,
+        design.roomWidthMm,
+        design.roomLengthMm,
+        design.roomHeightMm
+      );
 
-    setDesign((prev) => ({
-      ...prev,
-      cabinets: arranged
-    }));
+    setDesign((prev) =>
+      withDesignAppliances({ ...prev, cabinets: arrangedCabs }, arrangedApps)
+    );
     setSelectedCabinetId(null);
+    setSelectedApplianceId(null);
     setIsDirty(true);
   };
 
