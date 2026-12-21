@@ -18,6 +18,7 @@ import {
   generateApplianceId,
   getApplianceSpec
 } from '../../utils/applianceHelpers';
+import { alignComponentWithNearby } from '../../utils/alignmentHelpers';
 import {
   generateLayoutCabinets,
   autoArrangeExistingCabinets,
@@ -202,7 +203,7 @@ export const KitchenEditor = ({
     // Temporary unique negative ID for locally created items before database persistence
     const tempId = generateUniqueTempId();
 
-    const newCabinet = {
+    const baseCabinet = {
       id: tempId,
       designId: design.id,
       cabinetType: catalogItem.cabinetType,
@@ -219,10 +220,21 @@ export const KitchenEditor = ({
       notes: catalogItem.notes
     };
 
-    setDesign((prev) => ({
-      ...prev,
-      cabinets: [...prev.cabinets, newCabinet]
-    }));
+    setDesign((prev) => {
+      const aligned = alignComponentWithNearby(baseCabinet, {
+        cabinets: prev.cabinets,
+        appliances: getDesignAppliances(prev),
+        roomWidthMm: prev.roomWidthMm,
+        roomLengthMm: prev.roomLengthMm,
+        roomHeightMm: prev.roomHeightMm,
+        isAppliance: false,
+        allowAutoRotate: true
+      });
+      return {
+        ...prev,
+        cabinets: [...prev.cabinets, aligned]
+      };
+    });
     setSelectedApplianceId(null);
     setSelectedCabinetId(tempId);
     setIsDirty(true);
@@ -244,8 +256,17 @@ export const KitchenEditor = ({
   const handleAddAppliance = (specOrKind, dropCoords = {}) => {
     let createdApp = null;
     setDesign((prev) => {
-      createdApp = createPlacedAppliance(specOrKind, dropCoords, prev);
       const current = getDesignAppliances(prev);
+      const rawCreated = createPlacedAppliance(specOrKind, dropCoords, prev);
+      createdApp = alignComponentWithNearby(rawCreated, {
+        cabinets: prev.cabinets,
+        appliances: current,
+        roomWidthMm: prev.roomWidthMm,
+        roomLengthMm: prev.roomLengthMm,
+        roomHeightMm: prev.roomHeightMm,
+        isAppliance: true,
+        allowAutoRotate: true
+      });
       return withDesignAppliances(prev, [...current, createdApp]);
     });
     if (createdApp?.id) {
@@ -256,7 +277,7 @@ export const KitchenEditor = ({
     return createdApp;
   };
 
-  const handleMoveAppliance = (id, posX, posY, posZ, rotation) => {
+  const handleMoveAppliance = (id, posX, posY, posZ, rotation, options = {}) => {
     setDesign((prev) => {
       const current = getDesignAppliances(prev);
       const next = current.map((app) => {
@@ -275,13 +296,24 @@ export const KitchenEditor = ({
           );
           if (supportH) nextPosZ = supportH;
         }
-        return {
+        let updatedApp = {
           ...app,
           posX,
           posY,
           posZ: nextPosZ,
           rotation: nextRot
         };
+        if (options?.alignNearby) {
+          updatedApp = alignComponentWithNearby(updatedApp, {
+            cabinets: prev.cabinets,
+            appliances: current,
+            roomWidthMm: prev.roomWidthMm,
+            roomLengthMm: prev.roomLengthMm,
+            roomHeightMm: prev.roomHeightMm,
+            isAppliance: true
+          });
+        }
+        return updatedApp;
       });
       return withDesignAppliances(prev, next);
     });
@@ -340,14 +372,24 @@ export const KitchenEditor = ({
   };
 
   // Cabinet Move / Drag Handler (supports 2D and 3D)
-  const handleMoveCabinet = (id, posX, posY, posZ, rotation) => {
+  const handleMoveCabinet = (id, posX, posY, posZ, rotation, options = {}) => {
     setDesign((prev) => ({
       ...prev,
       cabinets: prev.cabinets.map((cab) => {
         if (cab.id !== id) return cab;
-        const updated = { ...cab, posX, posY };
+        let updated = { ...cab, posX, posY };
         if (posZ !== undefined && posZ !== null) updated.posZ = posZ;
         if (rotation !== undefined && rotation !== null) updated.rotation = rotation;
+        if (options?.alignNearby) {
+          updated = alignComponentWithNearby(updated, {
+            cabinets: prev.cabinets,
+            appliances: getDesignAppliances(prev),
+            roomWidthMm: prev.roomWidthMm,
+            roomLengthMm: prev.roomLengthMm,
+            roomHeightMm: prev.roomHeightMm,
+            isAppliance: false
+          });
+        }
         return updated;
       })
     }));

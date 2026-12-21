@@ -72,7 +72,10 @@ export const ApplianceMesh3D = ({
       50
     );
     const nextRot = from3DRotation(r.y, snapEnabled);
-    onMove && onMove(appliance.id, coords.posX, coords.posY, coords.posZ, nextRot);
+    onMove &&
+      onMove(appliance.id, coords.posX, coords.posY, coords.posZ, nextRot, {
+        alignNearby: true
+      });
   };
 
   const handlePointerDown = (e) => {

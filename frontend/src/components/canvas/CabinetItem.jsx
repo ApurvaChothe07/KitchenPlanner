@@ -103,7 +103,9 @@ export const CabinetItem = ({
     e.target.x(mmToPx(clamped.posX + effWidthMm / 2, scale));
     e.target.y(mmToPx(clamped.posY + effDepthMm / 2, scale));
 
-    onMove(cabinet.id, clamped.posX, clamped.posY);
+    onMove(cabinet.id, clamped.posX, clamped.posY, undefined, undefined, {
+      alignNearby: true
+    });
   };
 
   const isLCorner = isCornerCabinetType(cabinet.cabinetType);

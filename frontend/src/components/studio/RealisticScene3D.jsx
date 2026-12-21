@@ -379,7 +379,8 @@ export const RealisticScene3D = forwardRef(({
                 nextCoords.posX,
                 nextCoords.posY,
                 nextCoords.posZ,
-                p.appliance.rotation || 0
+                p.appliance.rotation || 0,
+                { alignNearby: true }
               );
               return;
             }

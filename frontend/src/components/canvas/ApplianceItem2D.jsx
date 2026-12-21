@@ -54,7 +54,9 @@ export const ApplianceItem2D = ({
     e.target.x(mmToPx(clamped.posX + effWidthMm / 2, scale));
     e.target.y(mmToPx(clamped.posY + effDepthMm / 2, scale));
 
-    onMove(appliance.id, clamped.posX, clamped.posY);
+    onMove(appliance.id, clamped.posX, clamped.posY, undefined, undefined, {
+      alignNearby: true
+    });
   };
 
   const accent = isSelected ? '#22c55e' : spec.accentColor;

@@ -148,7 +148,8 @@ export const CabinetMesh = ({
         newCoords.posX,
         newCoords.posY,
         newCoords.posZ,
-        newRotation
+        newRotation,
+        { alignNearby: true }
       );
     }
   };
