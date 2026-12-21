@@ -22,8 +22,7 @@ import { alignComponentWithNearby } from '../../utils/alignmentHelpers';
 import {
   generateLayoutCabinets,
   autoArrangeExistingCabinets,
-  autoArrangeLayoutAndAppliances,
-  generateAestheticReferenceKitchen
+  autoArrangeLayoutAndAppliances
 } from '../../utils/layoutTemplates';
 import { RealisticVisualizer } from '../studio/RealisticVisualizer';
 import { AlertCircle } from 'lucide-react';
@@ -186,36 +185,6 @@ export const KitchenEditor = ({
 
     setDesign((prev) =>
       withDesignAppliances({ ...prev, cabinets: arrangedCabs }, arrangedApps)
-    );
-    setSelectedCabinetId(null);
-    setSelectedApplianceId(null);
-    setIsDirty(true);
-  };
-
-  // Apply the Aesthetic Reference Kitchen (Taupe/Greige + Cream + Glass + Open Shelves + T-Chimney + Air Fryer)
-  const handleApplyAestheticPreset = () => {
-    const existingDbIds = (design.cabinets || [])
-      .filter((c) => c.id > 0)
-      .map((c) => c.id);
-    if (existingDbIds.length > 0) {
-      setDeletedCabinetIds((prev) => Array.from(new Set([...prev, ...existingDbIds])));
-    }
-
-    const aesthetic = generateAestheticReferenceKitchen(
-      design.roomWidthMm,
-      design.roomLengthMm,
-      design.roomHeightMm
-    );
-
-    setDesign((prev) =>
-      withDesignAppliances(
-        {
-          ...prev,
-          layoutType: aesthetic.layoutType,
-          cabinets: aesthetic.cabinets
-        },
-        aesthetic.appliances
-      )
     );
     setSelectedCabinetId(null);
     setSelectedApplianceId(null);
@@ -634,7 +603,6 @@ export const KitchenEditor = ({
           onChangeDimensions={handleChangeDimensions}
           onChangeLayoutType={handleChangeLayoutType}
           onAutoArrangeLayout={handleAutoArrange}
-          onApplyAestheticPreset={handleApplyAestheticPreset}
         />
       )}
 
@@ -701,7 +669,6 @@ export const KitchenEditor = ({
               onMoveAppliance={handleMoveAppliance}
               onUpdateAppliance={handleUpdateAppliance}
               onDeleteAppliance={handleDeleteAppliance}
-              onApplyAestheticPreset={handleApplyAestheticPreset}
             />
           )}
         </div>
