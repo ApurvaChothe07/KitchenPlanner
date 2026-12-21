@@ -28,6 +28,16 @@ export const DEFAULT_STUDIO_APPLIANCES = {
   mixer: true
 };
 
+export const EMPTY_STUDIO_APPLIANCES = {
+  oven: false,
+  airFryer: false,
+  dishwasher: false,
+  fridge: false,
+  stove: false,
+  chimney: false,
+  mixer: false
+};
+
 export const STUDIO_APPLIANCE_ITEMS = [
   { id: 'oven', label: 'Oven', desc: 'Built-in / Countertop Convection Oven' },
   { id: 'airFryer', label: 'Air Fryer', desc: 'Digital Smart Air Fryer' },
@@ -150,9 +160,7 @@ export const computeStudioApplianceLayout = (
   const roomLm = roomLengthMm / 1000;
   const roomHm = roomHeightMm / 1000;
   const cabinets = design.cabinets || [];
-  const placedAppliances = getDesignAppliances(design).filter(
-    (app) => app && activeAppliances[app.kind] !== false
-  );
+  const placedAppliances = getDesignAppliances(design).filter(Boolean);
   const placedKinds = new Set(placedAppliances.map((app) => app.kind));
 
   const existingFridgeTall = cabinets.find((c) => getTallApplianceType(c) === 'FRIDGE');
@@ -378,13 +386,13 @@ export const computeStudioApplianceLayout = (
       null;
   }
 
-  const stoveCabId =
-    !placedKinds.has('stove') && activeAppliances.stove
-      ? hobBase?.id || fallbackStoveCab?.id || null
-      : null;
+  const stoveCabId = !placedKinds.has('stove')
+    ? hobBase?.id || (activeAppliances.stove ? fallbackStoveCab?.id : null) || null
+    : null;
   let activeStoveWorld = null;
-  const activeStoveCab =
-    !placedKinds.has('stove') && activeAppliances.stove ? hobBase || fallbackStoveCab : null;
+  const activeStoveCab = !placedKinds.has('stove')
+    ? hobBase || (activeAppliances.stove ? fallbackStoveCab : null)
+    : null;
 
   if (placedKinds.has('stove')) {
     const placedStove = placedAppliances.find((a) => a.kind === 'stove');

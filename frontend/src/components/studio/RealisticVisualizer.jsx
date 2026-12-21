@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { RealisticScene3D } from './RealisticScene3D';
 import {
-  DEFAULT_STUDIO_APPLIANCES,
+  EMPTY_STUDIO_APPLIANCES,
   STUDIO_APPLIANCE_ITEMS,
   CHIMNEY_STYLES,
   OVEN_PLACEMENT_OPTIONS,
@@ -114,7 +114,7 @@ export const RealisticVisualizer = ({
   const [countertopStyle, setCountertopStyle] = useState('TERRAZZO'); // 'TERRAZZO' | 'WHITE_QUARTZ' | 'BLACK_GRANITE'
   const [lightingPreset, setLightingPreset] = useState('WARM_EVENING'); // 'WARM_EVENING' | 'BRIGHT_DAYLIGHT' | 'STUDIO_CLEAN'
   const [includeAppliances, setIncludeAppliances] = useState(true);
-  const [studioAppliances, setStudioAppliances] = useState(DEFAULT_STUDIO_APPLIANCES);
+  const [studioAppliances, setStudioAppliances] = useState(EMPTY_STUDIO_APPLIANCES);
   const [applianceOptions, setApplianceOptions] = useState(DEFAULT_APPLIANCE_OPTIONS);
   const [applianceOffsets, setApplianceOffsets] = useState(DEFAULT_APPLIANCE_OFFSETS);
   const [selectedApplianceId, setSelectedApplianceId] = useState('stove');
@@ -191,7 +191,6 @@ export const RealisticVisualizer = ({
     }
 
     setIncludeAppliances(true);
-    setStudioAppliances((prev) => ({ ...prev, [spec.kind]: true }));
     setSelectedApplianceId(spec.kind);
 
     if (onAddAppliance) {
@@ -1381,7 +1380,7 @@ export const RealisticVisualizer = ({
                 <div className="rounded-lg bg-slate-800/60 border border-slate-700/70 p-2 space-y-1.5">
                   <div className="flex items-center justify-between text-[10px]">
                     <span className="uppercase tracking-wider font-semibold text-slate-400">
-                      Appliances ({STUDIO_APPLIANCE_ITEMS.filter((item) => studioAppliances[item.id]).length}/{STUDIO_APPLIANCE_ITEMS.length})
+                      Extra Studio Appliances ({STUDIO_APPLIANCE_ITEMS.filter((item) => studioAppliances[item.id]).length}/{STUDIO_APPLIANCE_ITEMS.length})
                     </span>
                     <div className="flex items-center gap-1.5">
                       <button
@@ -1528,12 +1527,16 @@ export const RealisticVisualizer = ({
                   {/* Adjustable 3D Appliance Position Fine-Tuning */}
                   {(() => {
                     const enabledItems = STUDIO_APPLIANCE_ITEMS.filter(
-                      (item) => studioAppliances[item.id]
+                      (item) =>
+                        studioAppliances[item.id] ||
+                        placedAppliances.some((a) => a.kind === item.id)
                     );
                     if (enabledItems.length === 0) return null;
-                    const activeId = studioAppliances[selectedApplianceId]
-                      ? selectedApplianceId
-                      : enabledItems[0].id;
+                    const activeId =
+                      studioAppliances[selectedApplianceId] ||
+                      placedAppliances.some((a) => a.kind === selectedApplianceId)
+                        ? selectedApplianceId
+                        : enabledItems[0].id;
                     const matchingPlaced =
                       placedAppliances.find(
                         (a) => a.id === selectedPlacedApplianceId && a.kind === activeId

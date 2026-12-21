@@ -341,7 +341,7 @@ export const RealisticScene3D = forwardRef(({
             isDishwasherAssigned={applianceLayout.dishwasherCabId === cabinet.id}
             isBuiltInOvenAssigned={applianceLayout.ovenTallCabId === cabinet.id}
             isUnderCounterOvenAssigned={applianceLayout.underCounterOvenCabId === cabinet.id}
-            isFridgeEnabled={Boolean(studioAppliances?.fridge)}
+            isFridgeEnabled={includeAppliances}
             isChimneyEnabled={Boolean(studioAppliances?.chimney)}
             applianceOffsets={applianceOffsets}
             isSelected={selectedCabinetId === cabinet.id}

@@ -1,6 +1,7 @@
 import assert from 'node:assert';
 import {
   DEFAULT_STUDIO_APPLIANCES,
+  EMPTY_STUDIO_APPLIANCES,
   CHIMNEY_STYLES,
   OVEN_PLACEMENT_OPTIONS,
   AIR_FRYER_PLACEMENT_OPTIONS,
@@ -333,5 +334,40 @@ assert.strictEqual(studioStoves.length, 1, 'Exactly 1 stove rendered (no duplica
 assert.strictEqual(studioStoves[0].isPlacedAppliance, true);
 assert.strictEqual(studioStoves[0].applianceId, 'app_test_stove');
 console.log('✓ Explicit 2D/3D placed appliance sync verified inside Realistic Studio layout');
+
+// 9. EMPTY_STUDIO_APPLIANCES (default Realistic Studio state) MUST NOT auto-add extra appliances
+const cleanDesign = {
+  roomWidthMm: 4500,
+  roomLengthMm: 3600,
+  roomHeightMm: 2800,
+  cabinets: [
+    { id: 501, cabinetType: 'BASE', widthMm: 800, depthMm: 600, heightMm: 860, posX: 1200, posY: 0, posZ: 0 },
+    { id: 502, cabinetType: 'HOB_BASE', widthMm: 900, depthMm: 600, heightMm: 860, posX: 2000, posY: 0, posZ: 0 }
+  ],
+  layoutDataJson: JSON.stringify({
+    appliances: [
+      {
+        id: 'app_user_af',
+        kind: 'airFryer',
+        name: 'Digital Air Fryer',
+        widthMm: 280,
+        depthMm: 280,
+        heightMm: 330,
+        posX: 1400,
+        posY: 150,
+        posZ: 860,
+        rotation: 0
+      }
+    ]
+  })
+};
+const noExtrasLayout = computeStudioApplianceLayout(cleanDesign, EMPTY_STUDIO_APPLIANCES, true);
+assert.strictEqual(noExtrasLayout.dishwasherCabId, null, 'No unrequested dishwasher hijacks base cabinet');
+assert.strictEqual(noExtrasLayout.ovenTallCabId, null, 'No unrequested tall oven');
+assert.strictEqual(noExtrasLayout.underCounterOvenCabId, null, 'No unrequested under-counter oven');
+assert.strictEqual(noExtrasLayout.stoveCabId, 502, 'Explicit HOB_BASE retains its cooktop');
+assert.strictEqual(noExtrasLayout.placements.length, 1, 'Only user-placed Air Fryer renders, ZERO extra appliances or consoles');
+assert.strictEqual(noExtrasLayout.placements[0].applianceId, 'app_user_af');
+console.log('✓ Zero unrequested extra appliances verified in Realistic Studio default mode');
 
 console.log('\nALL STUDIO APPLIANCE LAYOUT TESTS PASSED SUCCESSFULLY!');
