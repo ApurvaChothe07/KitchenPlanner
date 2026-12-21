@@ -33,21 +33,213 @@ import {
 
 export const CabinetInspectorPanel = ({
   cabinet,
+  appliance = null,
   isColliding,
   onUpdateCabinet,
+  onUpdateAppliance,
   onDeleteCabinet,
+  onDeleteAppliance,
   onDuplicateCabinet,
+  onDuplicateAppliance,
   onDeselect,
   onApplyColorToType,
   onApplyHandleToAll
 }) => {
+  if (!cabinet && appliance) {
+    const updateAppNum = (field, raw) => {
+      onUpdateAppliance &&
+        onUpdateAppliance({
+          ...appliance,
+          [field]: Math.max(0, parseInt(raw, 10) || 0)
+        });
+    };
+    return (
+      <div className="w-80 bg-slate-900 border-l border-slate-800 flex flex-col h-full overflow-y-auto">
+        <div className="p-4 border-b border-slate-800 flex items-center justify-between">
+          <div>
+            <span className="text-[10px] uppercase font-bold tracking-wider text-amber-400">
+              Appliance Properties
+            </span>
+            <h3 className="text-sm font-semibold text-slate-100">
+              {appliance.name || appliance.kind}
+            </h3>
+          </div>
+          <button
+            onClick={onDeselect}
+            className="text-xs text-slate-400 hover:text-slate-200"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="p-4 space-y-4 text-xs flex-1">
+          <div>
+            <span className="block text-[11px] font-semibold text-slate-300 mb-2 uppercase tracking-wide">
+              Dimensions (mm)
+            </span>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="text-[10px] text-slate-400 block mb-0.5">Width</label>
+                <input
+                  type="number"
+                  min={150}
+                  max={2400}
+                  step={20}
+                  value={appliance.widthMm}
+                  onChange={(e) => updateAppNum('widthMm', e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] text-slate-400 block mb-0.5">Depth</label>
+                <input
+                  type="number"
+                  min={150}
+                  max={1200}
+                  step={20}
+                  value={appliance.depthMm}
+                  onChange={(e) => updateAppNum('depthMm', e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] text-slate-400 block mb-0.5">Height</label>
+                <input
+                  type="number"
+                  min={50}
+                  max={2800}
+                  step={20}
+                  value={appliance.heightMm}
+                  onChange={(e) => updateAppNum('heightMm', e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <span className="block text-[11px] font-semibold text-slate-300 mb-2 uppercase tracking-wide">
+              Coordinates &amp; Elevation (mm)
+            </span>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="text-[10px] text-slate-400 block mb-0.5">X (Left)</label>
+                <input
+                  type="number"
+                  step={25}
+                  value={Math.round(appliance.posX || 0)}
+                  onChange={(e) => updateAppNum('posX', e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] text-slate-400 block mb-0.5">Y (Top)</label>
+                <input
+                  type="number"
+                  step={25}
+                  value={Math.round(appliance.posY || 0)}
+                  onChange={(e) => updateAppNum('posY', e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] text-slate-400 block mb-0.5">Z (Floor)</label>
+                <input
+                  type="number"
+                  step={20}
+                  value={Math.round(appliance.posZ || 0)}
+                  onChange={(e) => updateAppNum('posZ', e.target.value)}
+                  className="w-full bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100 font-mono focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <span className="block text-[11px] font-semibold text-slate-300 mb-2 uppercase tracking-wide">
+              Rotation
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateAppliance &&
+                onUpdateAppliance({
+                  ...appliance,
+                  rotation: ((appliance.rotation || 0) + 90) % 360
+                })
+              }
+              className="w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 py-1.5 px-3 rounded flex items-center justify-center space-x-1.5 transition text-slate-200"
+            >
+              <RotateCw className="w-3.5 h-3.5" />
+              <span>Rotate 90° ({appliance.rotation || 0}°)</span>
+            </button>
+          </div>
+
+          {appliance.kind === 'chimney' && (
+            <div className="bg-slate-800/50 border border-slate-700/80 rounded-lg p-2.5 space-y-1.5">
+              <span className="block text-[10px] font-semibold uppercase tracking-wide text-sky-300">
+                Chimney Shape
+              </span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  { id: 'CURVED', label: 'Curve' },
+                  { id: 'T_SHAPE', label: 'T-Shape' }
+                ].map((opt) => {
+                  const active = (appliance.chimneyStyle || 'CURVED') === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() =>
+                        onUpdateAppliance &&
+                        onUpdateAppliance({ ...appliance, chimneyStyle: opt.id })
+                      }
+                      className={`px-2 py-1.5 rounded border text-[11px] font-medium transition ${
+                        active
+                          ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                          : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="p-4 border-t border-slate-800 bg-slate-900/90 flex items-center space-x-2">
+          {onDuplicateAppliance && (
+            <button
+              onClick={() => onDuplicateAppliance(appliance)}
+              className="flex-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 py-1.5 px-2 rounded text-slate-200 text-xs flex items-center justify-center space-x-1 transition"
+            >
+              <Copy className="w-3.5 h-3.5 text-slate-400" />
+              <span>Duplicate</span>
+            </button>
+          )}
+          {onDeleteAppliance && (
+            <button
+              onClick={() => onDeleteAppliance(appliance.id)}
+              className="bg-red-950/40 hover:bg-red-900/60 border border-red-800/50 text-red-300 py-1.5 px-3 rounded text-xs flex items-center justify-center space-x-1 transition"
+            >
+              <Trash2 className="w-3.5 h-3.5 text-red-400" />
+              <span>Delete</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   if (!cabinet) {
     return (
       <div className="w-80 bg-slate-900 border-l border-slate-800 p-6 flex flex-col items-center justify-center text-center text-slate-500">
         <Sliders className="w-8 h-8 mb-3 opacity-40 text-slate-400" />
-        <p className="text-sm font-medium text-slate-400">No Cabinet Selected</p>
+        <p className="text-sm font-medium text-slate-400">No Unit Selected</p>
         <p className="text-xs mt-1 text-slate-500">
-          Click any cabinet on the canvas to inspect coordinates, dimensions, colors, and materials.
+          Click any cabinet or appliance on the canvas to inspect coordinates, dimensions, and options.
         </p>
       </div>
     );

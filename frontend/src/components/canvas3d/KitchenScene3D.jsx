@@ -1,8 +1,10 @@
 import React, { useRef, useState, useEffect, Component } from 'react';
-import { Canvas } from '@react-three/fiber';
+import * as THREE from 'three';
+import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { Room3D } from './Room3D';
 import { CabinetMesh } from './CabinetMesh';
+import { ApplianceMesh3D } from './ApplianceMesh3D';
 import {
   Rotate3d,
   Compass,
@@ -20,7 +22,69 @@ import {
   Check,
   Wand2
 } from 'lucide-react';
-import { CABINET_COLOR_PALETTE, isLightColor, isWallElevatedType } from '../../utils/coordinates';
+import {
+  CABINET_COLOR_PALETTE,
+  isLightColor,
+  isWallElevatedType,
+  snapToGridMm,
+  clampWithinRoom
+} from '../../utils/coordinates';
+
+const SceneDropBridge = ({ onRegister }) => {
+  const { camera, gl } = useThree();
+
+  useEffect(() => {
+    const projectScreenToPlaneMm = (
+      clientX,
+      clientY,
+      targetYM,
+      itemWidthMm,
+      itemDepthMm,
+      roomWidthMm,
+      roomLengthMm,
+      snapEnabled
+    ) => {
+      const rect = gl.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1
+      );
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(ndc, camera);
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -targetYM);
+      const hit = new THREE.Vector3();
+      const intersected = raycaster.ray.intersectPlane(plane, hit);
+      if (!intersected) return null;
+
+      const roomWm = roomWidthMm / 1000;
+      const roomLm = roomLengthMm / 1000;
+      let posX = Math.round((hit.x + roomWm / 2) * 1000 - itemWidthMm / 2);
+      let posY = Math.round((hit.z + roomLm / 2) * 1000 - itemDepthMm / 2);
+      if (snapEnabled) {
+        posX = snapToGridMm(posX, 50);
+        posY = snapToGridMm(posY, 50);
+      }
+      const clamped = clampWithinRoom(
+        posX,
+        posY,
+        itemWidthMm,
+        itemDepthMm,
+        roomWidthMm,
+        roomLengthMm,
+        0
+      );
+      return {
+        posX: clamped.posX,
+        posY: clamped.posY
+      };
+    };
+
+    onRegister(projectScreenToPlaneMm);
+    return () => onRegister(null);
+  }, [camera, gl, onRegister]);
+
+  return null;
+};
 
 // Error Boundary for WebGL Rendering Failures
 class WebGLErrorBoundary extends Component {
@@ -65,19 +129,29 @@ export const KitchenScene3D = ({
   roomHeightMm,
   layoutType = 'L_SHAPED',
   cabinets,
+  appliances = [],
   selectedCabinetId,
+  selectedApplianceId = null,
   onSelectCabinet,
+  onSelectAppliance,
   onMoveCabinet,
+  onMoveAppliance,
   onUpdateCabinet,
+  onUpdateAppliance,
   onDeleteCabinet,
+  onDeleteAppliance,
   onDuplicateCabinet,
+  onDuplicateAppliance,
+  onDropCatalogItem,
   onAutoArrange,
   onFallbackTo2D
 }) => {
   const controlsRef = useRef(null);
+  const dropProjectRef = useRef(null);
   const [transformMode, setTransformMode] = useState('translate'); // 'translate' | 'rotate'
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [isColorPickerOpen, setIsColorPickerOpen] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
 
   useEffect(() => {
     setIsColorPickerOpen(false);
@@ -88,6 +162,7 @@ export const KitchenScene3D = ({
   const roomHm = roomHeightMm / 1000;
 
   const selectedCabinet = cabinets.find((c) => c.id === selectedCabinetId);
+  const selectedAppliance = appliances.find((a) => a.id === selectedApplianceId);
   const isWall = isWallElevatedType(selectedCabinet?.cabinetType);
 
   // Desktop Keyboard Shortcuts in 3D
@@ -96,10 +171,13 @@ export const KitchenScene3D = ({
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
 
       if (e.key === 'Escape') {
-        onSelectCabinet(null);
+        onSelectCabinet && onSelectCabinet(null);
+        onSelectAppliance && onSelectAppliance(null);
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         if (selectedCabinetId && onDeleteCabinet) {
           onDeleteCabinet(selectedCabinetId);
+        } else if (selectedApplianceId && onDeleteAppliance) {
+          onDeleteAppliance(selectedApplianceId);
         }
       } else if (e.key === 'r' || e.key === 'R') {
         if (selectedCabinet && onMoveCabinet) {
@@ -111,39 +189,134 @@ export const KitchenScene3D = ({
             selectedCabinet.posZ,
             nextRot
           );
+        } else if (selectedAppliance && onMoveAppliance) {
+          const nextRot = ((selectedAppliance.rotation || 0) + 90) % 360;
+          onMoveAppliance(
+            selectedAppliance.id,
+            selectedAppliance.posX,
+            selectedAppliance.posY,
+            selectedAppliance.posZ,
+            nextRot
+          );
         }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedCabinetId, selectedCabinet, onSelectCabinet, onDeleteCabinet, onMoveCabinet]);
+  }, [
+    selectedCabinetId,
+    selectedCabinet,
+    selectedApplianceId,
+    selectedAppliance,
+    onSelectCabinet,
+    onSelectAppliance,
+    onDeleteCabinet,
+    onDeleteAppliance,
+    onMoveCabinet,
+    onMoveAppliance
+  ]);
 
   // Quick Action: Rotate 90°
   const handleRotate90 = () => {
-    if (!selectedCabinet || !onMoveCabinet) return;
-    const nextRot = ((selectedCabinet.rotation || 0) + 90) % 360;
-    onMoveCabinet(
-      selectedCabinet.id,
-      selectedCabinet.posX,
-      selectedCabinet.posY,
-      selectedCabinet.posZ,
-      nextRot
-    );
+    if (selectedCabinet && onMoveCabinet) {
+      const nextRot = ((selectedCabinet.rotation || 0) + 90) % 360;
+      onMoveCabinet(
+        selectedCabinet.id,
+        selectedCabinet.posX,
+        selectedCabinet.posY,
+        selectedCabinet.posZ,
+        nextRot
+      );
+      return;
+    }
+    if (selectedAppliance && onMoveAppliance) {
+      const nextRot = ((selectedAppliance.rotation || 0) + 90) % 360;
+      onMoveAppliance(
+        selectedAppliance.id,
+        selectedAppliance.posX,
+        selectedAppliance.posY,
+        selectedAppliance.posZ,
+        nextRot
+      );
+    }
   };
 
-  // Quick Action: Elevation Adjustment for Wall units
+  // Quick Action: Elevation Adjustment for Wall units or Appliances
   const handleElevate = (deltaMm) => {
-    if (!selectedCabinet || !onMoveCabinet) return;
-    const currentZ = selectedCabinet.posZ || 1450;
-    const maxZ = Math.max(0, roomHeightMm - selectedCabinet.heightMm);
-    const newZ = Math.max(0, Math.min(maxZ, currentZ + deltaMm));
-    onMoveCabinet(
-      selectedCabinet.id,
-      selectedCabinet.posX,
-      selectedCabinet.posY,
-      newZ,
-      selectedCabinet.rotation
+    if (selectedCabinet && onMoveCabinet) {
+      const currentZ = selectedCabinet.posZ || 1450;
+      const maxZ = Math.max(0, roomHeightMm - selectedCabinet.heightMm);
+      const newZ = Math.max(0, Math.min(maxZ, currentZ + deltaMm));
+      onMoveCabinet(
+        selectedCabinet.id,
+        selectedCabinet.posX,
+        selectedCabinet.posY,
+        newZ,
+        selectedCabinet.rotation
+      );
+      return;
+    }
+    if (selectedAppliance && onMoveAppliance) {
+      const currentZ = selectedAppliance.posZ || 0;
+      const maxZ = Math.max(0, roomHeightMm - 100);
+      const newZ = Math.max(0, Math.min(maxZ, currentZ + deltaMm));
+      onMoveAppliance(
+        selectedAppliance.id,
+        selectedAppliance.posX,
+        selectedAppliance.posY,
+        newZ,
+        selectedAppliance.rotation
+      );
+    }
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    if (!isDragOver) setIsDragOver(true);
+  };
+
+  const handleDragLeave = () => {
+    setIsDragOver(false);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    if (!onDropCatalogItem || !dropProjectRef.current) return;
+
+    const raw =
+      e.dataTransfer.getData('application/kitchencraft-catalog') ||
+      e.dataTransfer.getData('text/plain');
+    if (!raw) return;
+
+    let payload = null;
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (!payload || !payload.item) return;
+
+    const targetYM =
+      payload.kind === 'appliance'
+        ? (payload.item.defaultPosZ || 0) / 1000
+        : (payload.item.posZ || 0) / 1000;
+
+    const projected = dropProjectRef.current(
+      e.clientX,
+      e.clientY,
+      targetYM,
+      payload.item.widthMm || 600,
+      payload.item.depthMm || 500,
+      roomWidthMm,
+      roomLengthMm,
+      snapEnabled
     );
+
+    if (projected) {
+      onDropCatalogItem(payload, projected);
+    }
   };
 
   // Preset camera views
@@ -167,14 +340,26 @@ export const KitchenScene3D = ({
   const initialCamPos = [roomWm * 0.9, roomHm * 1.3, roomLm * 1.3];
 
   return (
-    <div className="w-full h-full relative bg-slate-950 select-none">
+    <div
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      className={`w-full h-full relative bg-slate-950 select-none transition ${
+        isDragOver ? 'ring-2 ring-inset ring-amber-400/70' : ''
+      }`}
+    >
       <WebGLErrorBoundary onFallback={onFallbackTo2D}>
         <Canvas
           shadows
           camera={{ position: initialCamPos, fov: 45 }}
           gl={{ antialias: true, alpha: false }}
-          onPointerMissed={() => onSelectCabinet(null)}
+          onPointerMissed={() => {
+            onSelectCabinet && onSelectCabinet(null);
+            onSelectAppliance && onSelectAppliance(null);
+          }}
         >
+          <SceneDropBridge onRegister={(fn) => { dropProjectRef.current = fn; }} />
+
           {/* Lighting Rig */}
           <ambientLight intensity={0.8} />
           <directionalLight
@@ -205,6 +390,23 @@ export const KitchenScene3D = ({
               isSelected={cab.id === selectedCabinetId}
               onSelect={onSelectCabinet}
               onMove={onMoveCabinet}
+              transformMode={transformMode}
+              snapEnabled={snapEnabled}
+              controlsRef={controlsRef}
+            />
+          ))}
+
+          {/* Placed Appliances with Direct Drag & 3D Transform Gizmo */}
+          {appliances.map((app) => (
+            <ApplianceMesh3D
+              key={app.id}
+              appliance={app}
+              roomWidthMm={roomWidthMm}
+              roomLengthMm={roomLengthMm}
+              roomHeightMm={roomHeightMm}
+              isSelected={app.id === selectedApplianceId}
+              onSelect={onSelectAppliance}
+              onMove={onMoveAppliance}
               transformMode={transformMode}
               snapEnabled={snapEnabled}
               controlsRef={controlsRef}
@@ -483,12 +685,119 @@ export const KitchenScene3D = ({
         </div>
       )}
 
+      {/* Floating 3D Selected Appliance Tool Strip (Top-Center) */}
+      {!selectedCabinet && selectedAppliance && (
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 flex items-center space-x-2 bg-slate-900/90 backdrop-blur-md border border-amber-500/40 px-3 py-1.5 rounded-xl shadow-2xl z-20">
+          <div className="flex items-center space-x-1.5 pr-2 border-r border-slate-700">
+            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+            <span className="text-xs font-semibold text-amber-200 max-w-[130px] truncate">
+              {selectedAppliance.name || selectedAppliance.kind}
+            </span>
+            <span className="text-[10px] text-slate-400 font-mono">
+              ({selectedAppliance.posX},{selectedAppliance.posY},{selectedAppliance.posZ || 0})
+            </span>
+          </div>
+
+          <button
+            onClick={() => setTransformMode('translate')}
+            className={`px-2.5 py-1 text-xs rounded-lg transition font-medium flex items-center space-x-1 ${
+              transformMode === 'translate'
+                ? 'bg-amber-500 text-slate-950 shadow-sm'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800'
+            }`}
+            title="Move / Drag appliance in 3D"
+          >
+            <Move className="w-3.5 h-3.5" />
+            <span>Move</span>
+          </button>
+
+          <button
+            onClick={() => setTransformMode('rotate')}
+            className={`px-2.5 py-1 text-xs rounded-lg transition font-medium flex items-center space-x-1 ${
+              transformMode === 'rotate'
+                ? 'bg-amber-500 text-slate-950 shadow-sm'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800'
+            }`}
+            title="Rotate gizmo around Y"
+          >
+            <RotateCw className="w-3.5 h-3.5" />
+            <span>Rotate</span>
+          </button>
+
+          <button
+            onClick={handleRotate90}
+            className="px-2 py-1 text-xs text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition font-medium flex items-center space-x-1"
+            title="Quick Rotate 90° (Hotkey: R)"
+          >
+            <RotateCw className="w-3.5 h-3.5 text-amber-400" />
+            <span>90°</span>
+          </button>
+
+          <button
+            onClick={() => setSnapEnabled(!snapEnabled)}
+            className={`px-2 py-1 text-xs rounded-lg transition font-medium flex items-center space-x-1 border ${
+              snapEnabled
+                ? 'border-amber-500/50 bg-amber-950/50 text-amber-200'
+                : 'border-slate-700 bg-slate-800 text-slate-400'
+            }`}
+          >
+            <Grid className="w-3.5 h-3.5" />
+            <span>{snapEnabled ? 'Snap: 50mm' : 'Snap: Off'}</span>
+          </button>
+
+          <div className="flex items-center space-x-1 pl-1 border-l border-slate-700">
+            <button
+              onClick={() => handleElevate(100)}
+              className="p-1 text-slate-300 hover:text-white hover:bg-slate-800 rounded transition"
+              title="Raise +100mm"
+            >
+              <ArrowUp className="w-3.5 h-3.5 text-sky-400" />
+            </button>
+            <button
+              onClick={() => handleElevate(-100)}
+              className="p-1 text-slate-300 hover:text-white hover:bg-slate-800 rounded transition"
+              title="Lower -100mm"
+            >
+              <ArrowDown className="w-3.5 h-3.5 text-sky-400" />
+            </button>
+          </div>
+
+          {onDuplicateAppliance && (
+            <button
+              onClick={() => onDuplicateAppliance(selectedAppliance)}
+              className="p-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition"
+              title="Duplicate Appliance"
+            >
+              <Copy className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {onDeleteAppliance && (
+            <button
+              onClick={() => onDeleteAppliance(selectedAppliance.id)}
+              className="p-1.5 text-red-400 hover:text-red-300 hover:bg-red-950/60 rounded-lg transition"
+              title="Delete Appliance (Hotkey: Delete)"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          <button
+            onClick={() => onSelectAppliance && onSelectAppliance(null)}
+            className="p-1 text-slate-400 hover:text-slate-200 transition"
+            title="Deselect (Esc)"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Dynamic Interaction & Navigation Helper Badge (Bottom-Right) */}
       <div className="absolute bottom-3 right-3 bg-slate-900/85 backdrop-blur border border-slate-700/80 text-xs px-3.5 py-2 rounded-xl text-slate-300 flex items-center space-x-2.5 shadow-xl pointer-events-none z-10">
-        {selectedCabinet ? (
+        {selectedCabinet || selectedAppliance ? (
           <>
-            <span className="text-emerald-400 font-medium">● Unit Selected:</span>
-            <span>Click & drag cabinet or gizmo arrows to reposition</span>
+            <span className="text-emerald-400 font-medium">● {selectedAppliance ? 'Appliance Selected:' : 'Unit Selected:'}</span>
+            <span>Click &amp; drag object or gizmo arrows to reposition</span>
             <span className="text-slate-600">•</span>
             <span className="text-slate-400">R: Rotate 90°</span>
             <span className="text-slate-600">•</span>
@@ -496,7 +805,7 @@ export const KitchenScene3D = ({
           </>
         ) : (
           <>
-            <span>Left-click unit: Select & Drag</span>
+            <span>Drag from catalogue or click to move</span>
             <span className="text-slate-600">•</span>
             <span>Left-click floor: Orbit</span>
             <span className="text-slate-600">•</span>

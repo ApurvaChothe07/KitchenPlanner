@@ -306,4 +306,32 @@ assert.ok(Math.abs((shiftedChimney.position[0] - baseChimney.position[0]) + 0.2)
 assert.ok(Math.abs((shiftedChimney.mountBaseY - baseChimney.mountBaseY) - 0.12) < 0.001, 'Chimney mountBaseY shifts by +120mm');
 console.log('✓ Adjustable 3D appliance X/Y/Z and rotation offsets verified');
 
+// 8. Explicitly Placed Appliances Sync (No duplicate auto-placed copies)
+const designWithPlacedStove = {
+  ...baseStudioDesign,
+  layoutDataJson: JSON.stringify({
+    appliances: [
+      {
+        id: 'app_test_stove',
+        kind: 'stove',
+        name: '4-Burner Gas Stove',
+        widthMm: 740,
+        depthMm: 500,
+        heightMm: 80,
+        posX: 2500,
+        posY: 100,
+        posZ: 860,
+        rotation: 0
+      }
+    ]
+  })
+};
+const placedSyncedLayout = computeStudioApplianceLayout(designWithPlacedStove, DEFAULT_STUDIO_APPLIANCES, true);
+assert.strictEqual(placedSyncedLayout.stoveCabId, null, 'Explicitly placed stove suppresses auto-assigned cabinet stove');
+const studioStoves = placedSyncedLayout.placements.filter((p) => p.type === 'stove');
+assert.strictEqual(studioStoves.length, 1, 'Exactly 1 stove rendered (no duplicate)');
+assert.strictEqual(studioStoves[0].isPlacedAppliance, true);
+assert.strictEqual(studioStoves[0].applianceId, 'app_test_stove');
+console.log('✓ Explicit 2D/3D placed appliance sync verified inside Realistic Studio layout');
+
 console.log('\nALL STUDIO APPLIANCE LAYOUT TESTS PASSED SUCCESSFULLY!');

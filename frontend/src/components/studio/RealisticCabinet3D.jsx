@@ -33,6 +33,8 @@ import {
   DEFAULT_APPLIANCE_OFFSETS,
   getApplianceOffsetMeters
 } from './StudioAppliances';
+import { DraggableStudioAppliance } from './DraggableStudioAppliance';
+import { localToWorldXZ } from '../../utils/studioAppliancesLayout';
 import { getTerrazzoTexture, getMarbleTexture, getGraniteTexture } from '../../utils/realisticTextures';
 
 export const RealisticCabinet3D = ({
@@ -55,7 +57,9 @@ export const RealisticCabinet3D = ({
   enableGlassShowcase = false,
   isSelected = false,
   onSelectCabinet,
-  onSelectAppliance
+  onSelectAppliance,
+  onDragCommitStudioOffset,
+  onApplianceDraggingChange
 }) => {
   const { position, dimensions, rotationY } = to3DCoordinates(
     cabinet,
@@ -198,6 +202,18 @@ export const RealisticCabinet3D = ({
   const chimneyOff = worldOffsetToLocal('chimney');
   const fridgeOff = worldOffsetToLocal('fridge');
 
+  const commitLocalDragToStudioOffset = (id, delta) => {
+    if (!onDragCommitStudioOffset) return;
+    const worldXZ = localToWorldXZ(0, 0, rotationY || 0, delta.x, delta.z);
+    const cur = applianceOffsets?.[id] || { xMm: 0, yMm: 0, zMm: 0, rotDeg: 0 };
+    onDragCommitStudioOffset(id, {
+      ...cur,
+      xMm: Math.round((Number(cur.xMm) || 0) + worldXZ.x * 1000),
+      yMm: Math.round((Number(cur.yMm) || 0) + delta.y * 1000),
+      zMm: Math.round((Number(cur.zMm) || 0) + worldXZ.z * 1000)
+    });
+  };
+
   // Interactive selection or appliance render helpers
   const drawerCfg = getDrawerHeightsConfig(cabinet);
   const drawerCount = drawerCfg.count;
@@ -249,22 +265,24 @@ export const RealisticCabinet3D = ({
       {isBase && (
         <group>
           {isDishwasherAssigned && includeAppliances && !specialtyVariant ? (
-            <group
-              position={[dishOff.lx, dishOff.ly, dishOff.lz]}
-              rotation={[0, dishOff.rotRad, 0]}
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelectAppliance && onSelectAppliance('dishwasher');
-              }}
+            <DraggableStudioAppliance
+              onSelect={() => onSelectAppliance && onSelectAppliance('dishwasher')}
+              onDraggingChange={onApplianceDraggingChange}
+              onDragCommitDelta={(delta) => commitLocalDragToStudioOffset('dishwasher', delta)}
             >
-              <DishwasherAppliance
-                width={widthM}
-                height={heightM}
-                depth={depthM}
-                standalone={true}
-                countertopColor={countertopColor}
-              />
-            </group>
+              <group
+                position={[dishOff.lx, dishOff.ly, dishOff.lz]}
+                rotation={[0, dishOff.rotRad, 0]}
+              >
+                <DishwasherAppliance
+                  width={widthM}
+                  height={heightM}
+                  depth={depthM}
+                  standalone={true}
+                  countertopColor={countertopColor}
+                />
+              </group>
+            </DraggableStudioAppliance>
           ) : (
             <>
               {/* A. Plinth / Toe-kick Recess */}
@@ -397,11 +415,10 @@ export const RealisticCabinet3D = ({
 
           {/* G. STOVE / HOB UNIT: 4-Burner Glass Gas Stove */}
           {isStoveAssigned && includeAppliances && (
-            <group
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelectAppliance && onSelectAppliance('stove');
-              }}
+            <DraggableStudioAppliance
+              onSelect={() => onSelectAppliance && onSelectAppliance('stove')}
+              onDraggingChange={onApplianceDraggingChange}
+              onDragCommitDelta={(delta) => commitLocalDragToStudioOffset('stove', delta)}
             >
               <StoveAppliance
                 width={Math.min(0.76, widthM * 0.84)}
@@ -409,7 +426,7 @@ export const RealisticCabinet3D = ({
                 position={[stoveOff.lx, heightM / 2 + 0.002 + stoveOff.ly, stoveOff.lz]}
                 rotationY={stoveOff.rotRad}
               />
-            </group>
+            </DraggableStudioAppliance>
           )}
         </group>
       )}
@@ -420,11 +437,10 @@ export const RealisticCabinet3D = ({
       {isWall && (
         <group castShadow receiveShadow>
           {isChimneyWall ? (
-            <group
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelectAppliance && onSelectAppliance('chimney');
-              }}
+            <DraggableStudioAppliance
+              onSelect={() => onSelectAppliance && onSelectAppliance('chimney')}
+              onDraggingChange={onApplianceDraggingChange}
+              onDragCommitDelta={(delta) => commitLocalDragToStudioOffset('chimney', delta)}
             >
               <ChimneyAppliance
                 width={widthM}
@@ -435,7 +451,7 @@ export const RealisticCabinet3D = ({
                 position={[chimneyOff.lx, 0, chimneyOff.lz]}
                 rotationY={chimneyOff.rotRad}
               />
-            </group>
+            </DraggableStudioAppliance>
           ) : specialtyVariant ? (
             <SpecialtyCabinetBody
               variant={specialtyVariant}
@@ -505,16 +521,18 @@ export const RealisticCabinet3D = ({
         <group castShadow receiveShadow>
           {isRefrigerator ? (
             /* DOUBLE-DOOR FRENCH REFRIGERATOR (Only when Tall Appliance = FRIDGE) */
-            <group
-              position={[fridgeOff.lx, fridgeOff.ly, fridgeOff.lz]}
-              rotation={[0, fridgeOff.rotRad, 0]}
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelectAppliance && onSelectAppliance('fridge');
-              }}
+            <DraggableStudioAppliance
+              onSelect={() => onSelectAppliance && onSelectAppliance('fridge')}
+              onDraggingChange={onApplianceDraggingChange}
+              onDragCommitDelta={(delta) => commitLocalDragToStudioOffset('fridge', delta)}
             >
-              <FridgeAppliance width={widthM} height={heightM} depth={depthM} />
-            </group>
+              <group
+                position={[fridgeOff.lx, fridgeOff.ly, fridgeOff.lz]}
+                rotation={[0, fridgeOff.rotRad, 0]}
+              >
+                <FridgeAppliance width={widthM} height={heightM} depth={depthM} />
+              </group>
+            </DraggableStudioAppliance>
           ) : specialtyVariant ? (
             /* SPECIALTY TALL SHOWCASE (Open Shelf / Transparent Glass / Pull-Out Mesh Drawers / Rolling Shutter) */
             <group>

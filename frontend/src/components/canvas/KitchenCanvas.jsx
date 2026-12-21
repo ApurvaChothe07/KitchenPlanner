@@ -2,20 +2,27 @@ import React, { useRef, useState, useEffect } from 'react';
 import { Stage, Layer, Group } from 'react-konva';
 import { GridLayer } from './GridLayer';
 import { CabinetItem } from './CabinetItem';
-import { isCabinetColliding } from '../../utils/coordinates';
+import { ApplianceItem2D } from './ApplianceItem2D';
+import { isCabinetColliding, pxToMm, snapToGridMm, clampWithinRoom } from '../../utils/coordinates';
 
 export const KitchenCanvas = ({
   roomWidthMm,
   roomLengthMm,
   layoutType = 'L_SHAPED',
   cabinets,
+  appliances = [],
   roomMetadata = {},
   selectedCabinetId,
+  selectedApplianceId = null,
   onSelectCabinet,
-  onMoveCabinet
+  onSelectAppliance,
+  onMoveCabinet,
+  onMoveAppliance,
+  onDropCatalogItem
 }) => {
   const containerRef = useRef(null);
   const [stageDimensions, setStageDimensions] = useState({ width: 800, height: 600 });
+  const [isDragOver, setIsDragOver] = useState(false);
 
   // Update canvas stage size on window resize
   useEffect(() => {
@@ -61,14 +68,75 @@ export const KitchenCanvas = ({
   }
 
   const handleStageClick = (e) => {
-    // If user clicks on empty canvas background, deselect cabinet
+    // If user clicks on empty canvas background, deselect cabinet and appliance
     if (e.target === e.target.getStage()) {
-      onSelectCabinet(null);
+      onSelectCabinet && onSelectCabinet(null);
+      onSelectAppliance && onSelectAppliance(null);
     }
   };
 
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    if (!isDragOver) setIsDragOver(true);
+  };
+
+  const handleDragLeave = () => {
+    setIsDragOver(false);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    if (!containerRef.current || !onDropCatalogItem) return;
+
+    const raw =
+      e.dataTransfer.getData('application/kitchencraft-catalog') ||
+      e.dataTransfer.getData('text/plain');
+    if (!raw) return;
+
+    let payload = null;
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (!payload || !payload.item) return;
+
+    const rect = containerRef.current.getBoundingClientRect();
+    const stageX = e.clientX - rect.left - offsetX;
+    const stageY = e.clientY - rect.top - offsetY;
+
+    const itemW = payload.item.widthMm || 600;
+    const itemD = payload.item.depthMm || 500;
+    const centerXMm = pxToMm(stageX, scale);
+    const centerYMm = pxToMm(stageY, scale);
+
+    const snappedX = snapToGridMm(Math.round(centerXMm - itemW / 2), 50);
+    const snappedY = snapToGridMm(Math.round(centerYMm - itemD / 2), 50);
+    const clamped = clampWithinRoom(
+      snappedX,
+      snappedY,
+      itemW,
+      itemD,
+      roomWidthMm,
+      roomLengthMm,
+      0
+    );
+
+    onDropCatalogItem(payload, { posX: clamped.posX, posY: clamped.posY });
+  };
+
   return (
-    <div ref={containerRef} className="w-full h-full bg-slate-950 relative overflow-hidden flex items-center justify-center">
+    <div
+      ref={containerRef}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+      className={`w-full h-full bg-slate-950 relative overflow-hidden flex items-center justify-center transition ${
+        isDragOver ? 'ring-2 ring-inset ring-amber-400/70' : ''
+      }`}
+    >
       <Stage
         width={stageDimensions.width}
         height={stageDimensions.height}
@@ -99,6 +167,20 @@ export const KitchenCanvas = ({
                 roomLengthMm={roomLengthMm}
                 onSelect={onSelectCabinet}
                 onMove={onMoveCabinet}
+              />
+            ))}
+
+            {/* Placed Appliances Layer (Draggable top-down symbols) */}
+            {appliances.map((app) => (
+              <ApplianceItem2D
+                key={app.id}
+                appliance={app}
+                isSelected={app.id === selectedApplianceId}
+                scale={scale}
+                roomWidthMm={roomWidthMm}
+                roomLengthMm={roomLengthMm}
+                onSelect={onSelectAppliance}
+                onMove={onMoveAppliance}
               />
             ))}
           </Group>

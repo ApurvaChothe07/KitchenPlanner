@@ -16,7 +16,8 @@ import {
   Check,
   ChevronRight,
   Info,
-  ArrowLeft
+  ArrowLeft,
+  GripVertical
 } from 'lucide-react';
 import { RealisticScene3D } from './RealisticScene3D';
 import {
@@ -28,6 +29,11 @@ import {
   DEFAULT_APPLIANCE_OPTIONS,
   DEFAULT_APPLIANCE_OFFSETS
 } from './StudioAppliances';
+import {
+  getApplianceSpec,
+  getDesignAppliances,
+  findSupportingBaseHeightMm
+} from '../../utils/applianceHelpers';
 import {
   CABINET_COLOR_PALETTE,
   CABINET_HANDLE_TYPES,
@@ -75,13 +81,19 @@ export const RealisticVisualizer = ({
   project,
   onBackTo3D,
   onUpdateCabinet,
-  onApplyColorToType
+  onApplyColorToType,
+  onAddAppliance,
+  onMoveAppliance,
+  onUpdateAppliance,
+  onDeleteAppliance
 }) => {
   const sceneRef = useRef(null);
   const containerRef = useRef(null);
+  const studioDropProjectRef = useRef(null);
   const fileInputRef = useRef(null);
   const sessionImportInputRef = useRef(null);
   const [sessionNotice, setSessionNotice] = useState(null);
+  const [isStudioDragOver, setIsStudioDragOver] = useState(false);
 
   // Site Photo State
   const [uploadedSitePhoto, setUploadedSitePhoto] = useState(null);
@@ -106,9 +118,87 @@ export const RealisticVisualizer = ({
   const [applianceOptions, setApplianceOptions] = useState(DEFAULT_APPLIANCE_OPTIONS);
   const [applianceOffsets, setApplianceOffsets] = useState(DEFAULT_APPLIANCE_OFFSETS);
   const [selectedApplianceId, setSelectedApplianceId] = useState('stove');
+  const [selectedPlacedApplianceId, setSelectedPlacedApplianceId] = useState(null);
   const [globalHandleOverride, setGlobalHandleOverride] = useState('CUSTOM');
   const [globalRollingColorOverride, setGlobalRollingColorOverride] = useState('CUSTOM');
   const [enableGlassShowcase, setEnableGlassShowcase] = useState(false);
+
+  const placedAppliances = useMemo(() => getDesignAppliances(design), [design]);
+
+  const commitStudioOffset = (applianceId, nextOffset) => {
+    setApplianceOffsets((prev) => ({
+      ...prev,
+      [applianceId]: nextOffset
+    }));
+  };
+
+  const handleStudioDragOver = (e) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    if (!isStudioDragOver) setIsStudioDragOver(true);
+  };
+
+  const handleStudioDragLeave = () => {
+    setIsStudioDragOver(false);
+  };
+
+  const handleStudioDrop = (e) => {
+    e.preventDefault();
+    setIsStudioDragOver(false);
+
+    const raw =
+      e.dataTransfer.getData('application/kitchencraft-catalog') ||
+      e.dataTransfer.getData('text/plain');
+    if (!raw) return;
+
+    let payload = null;
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    const kind = payload?.item?.kind || payload?.applianceKind;
+    if (!kind) return;
+
+    const spec = getApplianceSpec(kind);
+    let dropCoords = {};
+    if (studioDropProjectRef.current) {
+      const targetYM = (spec.defaultPosZ || 0) / 1000;
+      const projected = studioDropProjectRef.current(
+        e.clientX,
+        e.clientY,
+        targetYM,
+        spec.widthMm,
+        spec.depthMm,
+        design.roomWidthMm || 4500,
+        design.roomLengthMm || 3600
+      );
+      if (projected) {
+        let posZ = spec.defaultPosZ || 0;
+        if (spec.placementSurface === 'COUNTERTOP') {
+          const supportH = findSupportingBaseHeightMm(
+            projected.posX,
+            projected.posY,
+            spec.widthMm,
+            spec.depthMm,
+            0,
+            design.cabinets || []
+          );
+          posZ = supportH ?? spec.defaultPosZ ?? 860;
+        }
+        dropCoords = { ...projected, posZ };
+      }
+    }
+
+    setIncludeAppliances(true);
+    setStudioAppliances((prev) => ({ ...prev, [spec.kind]: true }));
+    setSelectedApplianceId(spec.kind);
+
+    if (onAddAppliance) {
+      const created = onAddAppliance(spec, dropCoords);
+      if (created?.id) setSelectedPlacedApplianceId(created.id);
+    }
+  };
 
   const updateApplianceOffset = (applianceId, axis, rawValue) => {
     const val = Number(rawValue) || 0;
@@ -1321,24 +1411,40 @@ export const RealisticVisualizer = ({
                   <div className="grid grid-cols-2 gap-1">
                     {STUDIO_APPLIANCE_ITEMS.map((item) => {
                       const enabled = Boolean(studioAppliances[item.id]);
+                      const hasPlaced = placedAppliances.some((a) => a.kind === item.id);
                       return (
                         <button
                           key={item.id}
                           type="button"
-                          title={item.desc}
+                          draggable
+                          onDragStart={(e) => {
+                            const spec = getApplianceSpec(item.id);
+                            const payload = JSON.stringify({ kind: 'appliance', item: spec });
+                            e.dataTransfer.setData('application/kitchencraft-catalog', payload);
+                            e.dataTransfer.setData('text/plain', payload);
+                            e.dataTransfer.effectAllowed = 'copy';
+                          }}
+                          title={`${item.desc} — Drag onto 3D scene or click to toggle`}
                           onClick={() => toggleStudioAppliance(item.id)}
-                          className={`text-left px-2 py-1 rounded border text-[10px] font-medium transition-colors truncate ${
+                          className={`text-left px-1.5 py-1 rounded border text-[10px] font-medium transition-colors flex items-center justify-between gap-1 cursor-grab active:cursor-grabbing ${
                             enabled
                               ? 'bg-amber-500/20 border-amber-500/60 text-amber-200'
                               : 'bg-slate-900/60 border-slate-700/60 text-slate-400 hover:text-slate-200'
                           }`}
                         >
-                          {enabled ? '✓ ' : '+ '}
-                          {item.label}
+                          <span className="truncate">
+                            {enabled ? '✓ ' : '+ '}
+                            {item.label}
+                            {hasPlaced ? ' •' : ''}
+                          </span>
+                          <GripVertical className="w-3 h-3 opacity-50 flex-shrink-0" />
                         </button>
                       );
                     })}
                   </div>
+                  <p className="text-[9px] text-slate-500">
+                    Drag appliances onto the 3D scene to place, or drag placed items in 3D to move (synced with 2D/3D).
+                  </p>
 
                   {/* Chimney Shape Selector (Curve vs T-Shape) */}
                   {studioAppliances.chimney && (
@@ -1427,6 +1533,10 @@ export const RealisticVisualizer = ({
                     const activeId = studioAppliances[selectedApplianceId]
                       ? selectedApplianceId
                       : enabledItems[0].id;
+                    const matchingPlaced =
+                      placedAppliances.find(
+                        (a) => a.id === selectedPlacedApplianceId && a.kind === activeId
+                      ) || placedAppliances.find((a) => a.kind === activeId);
                     const curOff = applianceOffsets[activeId] || {
                       xMm: 0,
                       yMm: 0,
@@ -1437,15 +1547,28 @@ export const RealisticVisualizer = ({
                       <div className="pt-2 border-t border-slate-700/60 space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="text-[10px] uppercase tracking-wider font-semibold text-emerald-300">
-                            Adjust Appliance Position
+                            {matchingPlaced ? 'Placed Appliance (2D/3D Synced)' : 'Adjust Appliance Position'}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => setApplianceOffsets(DEFAULT_APPLIANCE_OFFSETS)}
-                            className="text-[9px] text-slate-400 hover:text-white underline"
-                          >
-                            Reset All
-                          </button>
+                          {matchingPlaced && onDeleteAppliance ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onDeleteAppliance(matchingPlaced.id);
+                                setSelectedPlacedApplianceId(null);
+                              }}
+                              className="text-[9px] text-red-400 hover:text-red-300 underline"
+                            >
+                              Remove Placed
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setApplianceOffsets(DEFAULT_APPLIANCE_OFFSETS)}
+                              className="text-[9px] text-slate-400 hover:text-white underline"
+                            >
+                              Reset All
+                            </button>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-1.5">
@@ -1461,56 +1584,104 @@ export const RealisticVisualizer = ({
                               </option>
                             ))}
                           </select>
-                          <button
-                            type="button"
-                            onClick={() => resetApplianceOffset(activeId)}
-                            className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300"
-                            title="Reset selected appliance position"
-                          >
-                            Reset
-                          </button>
+                          {!matchingPlaced && (
+                            <button
+                              type="button"
+                              onClick={() => resetApplianceOffset(activeId)}
+                              className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300"
+                              title="Reset selected appliance position"
+                            >
+                              Reset
+                            </button>
+                          )}
                         </div>
 
-                        {[
-                          { axis: 'xMm', label: 'Left / Right (X)', min: -1500, max: 1500, step: 25, unit: 'mm' },
-                          { axis: 'zMm', label: 'Back / Front (Z)', min: -1000, max: 1000, step: 25, unit: 'mm' },
-                          { axis: 'yMm', label: 'Height (Y)', min: -400, max: 800, step: 20, unit: 'mm' },
-                          { axis: 'rotDeg', label: 'Rotation', min: -180, max: 180, step: 15, unit: '°' }
-                        ].map((ctrl) => (
-                          <div key={ctrl.axis} className="space-y-0.5">
-                            <div className="flex items-center justify-between text-[10px] text-slate-300">
-                              <span>{ctrl.label}</span>
-                              <div className="flex items-center space-x-1">
-                                <input
-                                  type="number"
-                                  min={ctrl.min}
-                                  max={ctrl.max}
-                                  step={ctrl.step}
-                                  value={curOff[ctrl.axis] || 0}
-                                  onChange={(e) =>
-                                    updateApplianceOffset(activeId, ctrl.axis, e.target.value)
-                                  }
-                                  aria-label={`${activeId} ${ctrl.label}`}
-                                  className="w-14 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-right font-mono text-[10px] text-slate-100"
-                                />
-                                <span className="text-[9px] text-slate-500">{ctrl.unit}</span>
+                        {matchingPlaced && onUpdateAppliance ? (
+                          [
+                            { field: 'posX', label: 'X (Left/Right)', min: 0, max: design.roomWidthMm || 4500, step: 25, unit: 'mm' },
+                            { field: 'posY', label: 'Y (Back/Front)', min: 0, max: design.roomLengthMm || 3600, step: 25, unit: 'mm' },
+                            { field: 'posZ', label: 'Height (Z)', min: 0, max: Math.max(200, (design.roomHeightMm || 2800) - 100), step: 20, unit: 'mm' },
+                            { field: 'rotation', label: 'Rotation', min: 0, max: 270, step: 90, unit: '°' }
+                          ].map((ctrl) => (
+                            <div key={ctrl.field} className="space-y-0.5">
+                              <div className="flex items-center justify-between text-[10px] text-slate-300">
+                                <span>{ctrl.label}</span>
+                                <div className="flex items-center space-x-1">
+                                  <input
+                                    type="number"
+                                    min={ctrl.min}
+                                    max={ctrl.max}
+                                    step={ctrl.step}
+                                    value={Math.round(matchingPlaced[ctrl.field] || 0)}
+                                    onChange={(e) =>
+                                      onUpdateAppliance({
+                                        ...matchingPlaced,
+                                        [ctrl.field]: Number(e.target.value) || 0
+                                      })
+                                    }
+                                    className="w-14 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-right font-mono text-[10px] text-slate-100"
+                                  />
+                                  <span className="text-[9px] text-slate-500">{ctrl.unit}</span>
+                                </div>
                               </div>
+                              <input
+                                type="range"
+                                min={ctrl.min}
+                                max={ctrl.max}
+                                step={ctrl.step}
+                                value={Math.round(matchingPlaced[ctrl.field] || 0)}
+                                onChange={(e) =>
+                                  onUpdateAppliance({
+                                    ...matchingPlaced,
+                                    [ctrl.field]: Number(e.target.value) || 0
+                                  })
+                                }
+                                className="w-full accent-amber-400 h-1"
+                              />
                             </div>
-                            <input
-                              type="range"
-                              min={ctrl.min}
-                              max={ctrl.max}
-                              step={ctrl.step}
-                              value={curOff[ctrl.axis] || 0}
-                              onChange={(e) =>
-                                updateApplianceOffset(activeId, ctrl.axis, e.target.value)
-                              }
-                              className="w-full accent-emerald-400 h-1"
-                            />
-                          </div>
-                        ))}
+                          ))
+                        ) : (
+                          [
+                            { axis: 'xMm', label: 'Left / Right (X)', min: -1500, max: 1500, step: 25, unit: 'mm' },
+                            { axis: 'zMm', label: 'Back / Front (Z)', min: -1000, max: 1000, step: 25, unit: 'mm' },
+                            { axis: 'yMm', label: 'Height (Y)', min: -400, max: 800, step: 20, unit: 'mm' },
+                            { axis: 'rotDeg', label: 'Rotation', min: -180, max: 180, step: 15, unit: '°' }
+                          ].map((ctrl) => (
+                            <div key={ctrl.axis} className="space-y-0.5">
+                              <div className="flex items-center justify-between text-[10px] text-slate-300">
+                                <span>{ctrl.label}</span>
+                                <div className="flex items-center space-x-1">
+                                  <input
+                                    type="number"
+                                    min={ctrl.min}
+                                    max={ctrl.max}
+                                    step={ctrl.step}
+                                    value={curOff[ctrl.axis] || 0}
+                                    onChange={(e) =>
+                                      updateApplianceOffset(activeId, ctrl.axis, e.target.value)
+                                    }
+                                    aria-label={`${activeId} ${ctrl.label}`}
+                                    className="w-14 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-right font-mono text-[10px] text-slate-100"
+                                  />
+                                  <span className="text-[9px] text-slate-500">{ctrl.unit}</span>
+                                </div>
+                              </div>
+                              <input
+                                type="range"
+                                min={ctrl.min}
+                                max={ctrl.max}
+                                step={ctrl.step}
+                                value={curOff[ctrl.axis] || 0}
+                                onChange={(e) =>
+                                  updateApplianceOffset(activeId, ctrl.axis, e.target.value)
+                                }
+                                className="w-full accent-emerald-400 h-1"
+                              />
+                            </div>
+                          ))
+                        )}
                         <p className="text-[9px] text-slate-500">
-                          Tip: Click any appliance in the 3D view or pick above to nudge it smoothly.
+                          Tip: Drag any appliance directly in the 3D scene (hold Shift to drag height).
                         </p>
                       </div>
                     );
@@ -1559,7 +1730,12 @@ export const RealisticVisualizer = ({
           {/* VIEWPORT AREA */}
           <div
             ref={containerRef}
-            className="flex-1 relative w-full h-full overflow-hidden"
+            onDragOver={handleStudioDragOver}
+            onDragLeave={handleStudioDragLeave}
+            onDrop={handleStudioDrop}
+            className={`flex-1 relative w-full h-full overflow-hidden transition ${
+              isStudioDragOver ? 'ring-2 ring-inset ring-amber-400/80' : ''
+            }`}
           >
             {/* UNDERLYING LAYER: Raw Site Photo (visible in Before/After split) */}
             {environmentMode === 'ROOM_PHOTO' && (
@@ -1613,8 +1789,14 @@ export const RealisticVisualizer = ({
                 calibration={calibration}
                 selectedCabinetId={selectedCabinetId}
                 onSelectCabinet={(cab) => setSelectedCabinetId(cab ? cab.id : null)}
-                onSelectAppliance={(appId) => {
+                onSelectAppliance={(appId, placedId = null) => {
                   if (appId) setSelectedApplianceId(appId);
+                  setSelectedPlacedApplianceId(placedId || null);
+                }}
+                onCommitStudioOffset={commitStudioOffset}
+                onMovePlacedAppliance={onMoveAppliance}
+                onRegisterDropProject={(fn) => {
+                  studioDropProjectRef.current = fn;
                 }}
                 isOrbitEnabled={!isDraggingSlider}
               />

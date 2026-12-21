@@ -13,6 +13,10 @@ import {
   isSplitGlassTallType,
   getTallApplianceType
 } from './coordinates.js';
+import {
+  getDesignAppliances,
+  getAppliance3DTransform
+} from './applianceHelpers.js';
 
 export const DEFAULT_STUDIO_APPLIANCES = {
   oven: true,
@@ -146,6 +150,10 @@ export const computeStudioApplianceLayout = (
   const roomLm = roomLengthMm / 1000;
   const roomHm = roomHeightMm / 1000;
   const cabinets = design.cabinets || [];
+  const placedAppliances = getDesignAppliances(design).filter(
+    (app) => app && activeAppliances[app.kind] !== false
+  );
+  const placedKinds = new Set(placedAppliances.map((app) => app.kind));
 
   const existingFridgeTall = cabinets.find((c) => getTallApplianceType(c) === 'FRIDGE');
   const existingOvenTall = cabinets.find((c) => getTallApplianceType(c) === 'OVEN_MW');
@@ -295,10 +303,56 @@ export const computeStudioApplianceLayout = (
     });
 
   // ------------------------------------------------------------------
-  // 1. STOVE & CHIMNEY
+  // 0. EXPLICITLY PLACED APPLIANCES (Synced from 2D / 3D / Studio Drop)
+  // ------------------------------------------------------------------
+  placedAppliances.forEach((app) => {
+    const tr = getAppliance3DTransform(app, roomWidthMm, roomLengthMm);
+    const [wM, hM, dM] = tr.dimensions;
+    const fp = getRotatedWorldFootprint(wM, dM, tr.rotationY);
+
+    if (app.kind === 'fridge' || app.kind === 'dishwasher') {
+      obstacleRectsM.push({
+        x: tr.anchorPosition[0],
+        z: tr.anchorPosition[2],
+        w: fp.w,
+        d: fp.d
+      });
+    } else if (app.kind !== 'chimney') {
+      occupiedCounterFootprints.push({
+        x: tr.anchorPosition[0],
+        z: tr.anchorPosition[2],
+        w: fp.w,
+        d: fp.d,
+        kind: app.kind
+      });
+    }
+
+    placements.push({
+      key: `placed-${app.id}`,
+      applianceId: app.id,
+      isPlacedAppliance: true,
+      appliance: app,
+      type: app.kind,
+      position:
+        app.kind === 'chimney'
+          ? [tr.anchorPosition[0], 0, tr.anchorPosition[2]]
+          : tr.anchorPosition,
+      rotationY: tr.rotationY,
+      widthM: wM,
+      heightM: hM,
+      depthM: dM,
+      width: wM,
+      mountBaseY: (app.posZ ?? 1560) / 1000,
+      chimneyStyle: app.chimneyStyle || chimneyStyle,
+      standalone: true
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // 1. STOVE & CHIMNEY (Auto-placed only when not explicitly placed)
   // ------------------------------------------------------------------
   let fallbackStoveCab = null;
-  if (!hobBase && activeAppliances.stove) {
+  if (!placedKinds.has('stove') && !hobBase && activeAppliances.stove) {
     // Prefer wide base cabinet without a wall unit overlapping the chimney zone
     fallbackStoveCab =
       baseCandidates.find((c) => (c.widthMm || 0) >= 600 && !getWallAboveCab(c)) ||
@@ -307,11 +361,28 @@ export const computeStudioApplianceLayout = (
       null;
   }
 
-  const stoveCabId = activeAppliances.stove ? hobBase?.id || fallbackStoveCab?.id || null : null;
+  const stoveCabId =
+    !placedKinds.has('stove') && activeAppliances.stove
+      ? hobBase?.id || fallbackStoveCab?.id || null
+      : null;
   let activeStoveWorld = null;
-  const activeStoveCab = activeAppliances.stove ? hobBase || fallbackStoveCab : null;
+  const activeStoveCab =
+    !placedKinds.has('stove') && activeAppliances.stove ? hobBase || fallbackStoveCab : null;
 
-  if (activeStoveCab) {
+  if (placedKinds.has('stove')) {
+    const placedStove = placedAppliances.find((a) => a.kind === 'stove');
+    if (placedStove) {
+      const tr = getAppliance3DTransform(placedStove, roomWidthMm, roomLengthMm);
+      activeStoveWorld = {
+        x: tr.anchorPosition[0],
+        y: tr.anchorPosition[1],
+        z: tr.anchorPosition[2],
+        rotationY: tr.rotationY,
+        widthM: tr.dimensions[0],
+        cab: null
+      };
+    }
+  } else if (activeStoveCab) {
     const { position, dimensions, rotationY } = to3DCoordinates(
       activeStoveCab,
       roomWidthMm,
@@ -385,7 +456,7 @@ export const computeStudioApplianceLayout = (
   }
 
   // Reserve chimney volumetric footprint vertically so Fridge/Tall Oven never clip into Chimney
-  if (activeAppliances.chimney && !existingChimneyWall) {
+  if (!placedKinds.has('chimney') && activeAppliances.chimney && !existingChimneyWall) {
     const refStove =
       activeStoveWorld ||
       (hobBase
@@ -465,7 +536,7 @@ export const computeStudioApplianceLayout = (
   // ------------------------------------------------------------------
   // 2. FRIDGE
   // ------------------------------------------------------------------
-  if (activeAppliances.fridge && !existingFridgeTall) {
+  if (!placedKinds.has('fridge') && activeAppliances.fridge && !existingFridgeTall) {
     const slot = findOpenFloorBayMm(900, 650, 2050);
     if (slot) {
       const { position, rotationY } = to3DCoordinates(slot, roomWidthMm, roomLengthMm);
@@ -485,7 +556,7 @@ export const computeStudioApplianceLayout = (
 
   const freestandingCountertops = []; // Added by standalone dishwasher / under-counter oven bay
 
-  if (activeAppliances.oven) {
+  if (!placedKinds.has('oven') && activeAppliances.oven) {
     const ovenPref = opts.ovenPlacement || 'AUTO';
 
     if (ovenPref === 'TALL_BUILTIN' || (ovenPref === 'AUTO' && (existingOvenTall || existingMultiApplianceTall))) {
@@ -585,9 +656,11 @@ export const computeStudioApplianceLayout = (
   );
 
   const dishwasherCabId =
-    activeAppliances.dishwasher && solidDishwasherCand ? solidDishwasherCand.id : null;
+    !placedKinds.has('dishwasher') && activeAppliances.dishwasher && solidDishwasherCand
+      ? solidDishwasherCand.id
+      : null;
 
-  if (activeAppliances.dishwasher && !dishwasherCabId) {
+  if (!placedKinds.has('dishwasher') && activeAppliances.dishwasher && !dishwasherCabId) {
     const slot = findOpenFloorBayMm(600, 600, 860);
     if (slot) {
       const { position, dimensions, rotationY } = to3DCoordinates(slot, roomWidthMm, roomLengthMm);
@@ -764,7 +837,7 @@ export const computeStudioApplianceLayout = (
   // Skip standalone countertop Air Fryer only if user explicitly placed a MULTI_APPLIANCE tall tower in AUTO mode
   const multiHandlesAirFryer =
     Boolean(existingMultiApplianceTall) && (!opts.airFryerPlacement || opts.airFryerPlacement === 'AUTO');
-  if (activeAppliances.airFryer && !multiHandlesAirFryer) {
+  if (!placedKinds.has('airFryer') && activeAppliances.airFryer && !multiHandlesAirFryer) {
     const afPref = opts.airFryerPlacement || 'AUTO';
     let chosenSlot = null;
 
@@ -814,7 +887,7 @@ export const computeStudioApplianceLayout = (
   // ------------------------------------------------------------------
   // 8. MIXER
   // ------------------------------------------------------------------
-  if (activeAppliances.mixer && !existingMultiApplianceTall) {
+  if (!placedKinds.has('mixer') && activeAppliances.mixer && !existingMultiApplianceTall) {
     let validMixerSlots = counterSlots.filter((s) => canFitOnCounterSlot(s, 'mixer'));
     if (validMixerSlots.length === 0) {
       validMixerSlots = spawnCounterConsoleAndSlots(600, 'mixer').filter((s) =>
@@ -830,6 +903,7 @@ export const computeStudioApplianceLayout = (
   void placedOvenCoords;
 
   const adjustedPlacements = placements.map((p) => {
+    if (p.isPlacedAppliance) return p;
     const offsetKey =
       p.type === 'tallOven' || p.type === 'underCounterOvenBay'
         ? 'oven'

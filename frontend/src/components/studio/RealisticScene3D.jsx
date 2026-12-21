@@ -1,8 +1,9 @@
 import React, { useRef, useMemo, useEffect, useState, forwardRef, useImperativeHandle } from 'react';
 import * as THREE from 'three';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls, ContactShadows } from '@react-three/drei';
 import { RealisticCabinet3D } from './RealisticCabinet3D';
+import { DraggableStudioAppliance } from './DraggableStudioAppliance';
 import {
   computeStudioApplianceLayout,
   DEFAULT_STUDIO_APPLIANCES,
@@ -18,7 +19,55 @@ import {
   DishwasherAppliance,
   FridgeAppliance
 } from './StudioAppliances';
+import { from3DCoordinatesForAppliance } from '../../utils/applianceHelpers';
+import { snapToGridMm, clampWithinRoom } from '../../utils/coordinates';
 import { getFloorTileTexture, getTerrazzoTexture, getMarbleTexture, getGraniteTexture } from '../../utils/realisticTextures';
+
+const StudioDropBridge = ({ roomRootRef, onRegister }) => {
+  const { camera, gl } = useThree();
+
+  useEffect(() => {
+    const projectScreenToStudioMm = (
+      clientX,
+      clientY,
+      targetYM,
+      itemWidthMm,
+      itemDepthMm,
+      roomWidthMm,
+      roomLengthMm
+    ) => {
+      const rect = gl.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1
+      );
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(ndc, camera);
+
+      let localRay = raycaster.ray.clone();
+      if (roomRootRef.current) {
+        roomRootRef.current.updateMatrixWorld(true);
+        const inv = new THREE.Matrix4().copy(roomRootRef.current.matrixWorld).invert();
+        localRay = localRay.applyMatrix4(inv);
+      }
+
+      const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -targetYM);
+      const hit = new THREE.Vector3();
+      if (!localRay.intersectPlane(plane, hit)) return null;
+
+      const roomWm = roomWidthMm / 1000;
+      const roomLm = roomLengthMm / 1000;
+      const posX = snapToGridMm(Math.round((hit.x + roomWm / 2) * 1000 - itemWidthMm / 2), 50);
+      const posY = snapToGridMm(Math.round((hit.z + roomLm / 2) * 1000 - itemDepthMm / 2), 50);
+      return clampWithinRoom(posX, posY, itemWidthMm, itemDepthMm, roomWidthMm, roomLengthMm, 0);
+    };
+
+    onRegister && onRegister(projectScreenToStudioMm);
+    return () => onRegister && onRegister(null);
+  }, [camera, gl, roomRootRef, onRegister]);
+
+  return null;
+};
 
 export const RealisticScene3D = forwardRef(({
   design,
@@ -41,11 +90,16 @@ export const RealisticScene3D = forwardRef(({
   selectedCabinetId = null,
   onSelectCabinet,
   onSelectAppliance,
+  onCommitStudioOffset,
+  onMovePlacedAppliance,
+  onRegisterDropProject,
   isOrbitEnabled = true,
   onCameraChange
 }, ref) => {
   const controlsRef = useRef(null);
   const canvasRef = useRef(null);
+  const roomRootRef = useRef(null);
+  const [isDraggingAppliance, setIsDraggingAppliance] = useState(false);
 
   const roomWm = (design.roomWidthMm || 4500) / 1000;
   const roomLm = (design.roomLengthMm || 3600) / 1000;
@@ -206,6 +260,8 @@ export const RealisticScene3D = forwardRef(({
       onPointerMissed={() => onSelectCabinet && onSelectCabinet(null)}
       className="w-full h-full"
     >
+      <StudioDropBridge roomRootRef={roomRootRef} onRegister={onRegisterDropProject} />
+
       {/* ============================================================ */}
       {/* 1. LIGHTING RIG                                               */}
       {/* ============================================================ */}
@@ -261,6 +317,7 @@ export const RealisticScene3D = forwardRef(({
       {/* 2. USER KITCHEN MODEL ROOT (WITH CALIBRATION OFFSETS)        */}
       {/* ============================================================ */}
       <group
+        ref={roomRootRef}
         position={[calibration.offsetX, calibration.offsetY, calibration.offsetZ]}
         scale={[calibration.scale, calibration.scale, calibration.scale]}
         rotation={[0, calibration.rotationY, 0]}
@@ -289,12 +346,70 @@ export const RealisticScene3D = forwardRef(({
             isSelected={selectedCabinetId === cabinet.id}
             onSelectCabinet={onSelectCabinet}
             onSelectAppliance={onSelectAppliance}
+            onDragCommitStudioOffset={onCommitStudioOffset}
+            onApplianceDraggingChange={setIsDraggingAppliance}
           />
         ))}
 
         {/* Studio Appliances (Oven, Air Fryer, Dishwasher, Fridge, Stove, Chimney, Mixer) */}
         {applianceLayout.placements.map((p) => {
           const counterColor = countertopStyle === 'BLACK_GRANITE' ? '#111827' : '#ffffff';
+          const offsetKey =
+            p.type === 'tallOven' || p.type === 'underCounterOvenBay'
+              ? 'oven'
+              : p.type;
+
+          const commitDrag = (delta) => {
+            if (p.isPlacedAppliance && p.appliance && onMovePlacedAppliance) {
+              const baseAnchorY =
+                p.type === 'chimney' ? p.mountBaseY ?? 1.56 : p.position[1] || 0;
+              const nextCoords = from3DCoordinatesForAppliance(
+                (p.position[0] || 0) + delta.x,
+                baseAnchorY + delta.y,
+                (p.position[2] || 0) + delta.z,
+                p.appliance,
+                design.roomWidthMm || 4500,
+                design.roomLengthMm || 3600,
+                design.roomHeightMm || 2800,
+                true,
+                50
+              );
+              onMovePlacedAppliance(
+                p.appliance.id,
+                nextCoords.posX,
+                nextCoords.posY,
+                nextCoords.posZ,
+                p.appliance.rotation || 0
+              );
+              return;
+            }
+            if (onCommitStudioOffset && DEFAULT_APPLIANCE_OFFSETS[offsetKey]) {
+              const cur = applianceOffsets?.[offsetKey] || {
+                xMm: 0,
+                yMm: 0,
+                zMm: 0,
+                rotDeg: 0
+              };
+              onCommitStudioOffset(offsetKey, {
+                ...cur,
+                xMm: Math.round((Number(cur.xMm) || 0) + delta.x * 1000),
+                yMm: Math.round((Number(cur.yMm) || 0) + delta.y * 1000),
+                zMm: Math.round((Number(cur.zMm) || 0) + delta.z * 1000)
+              });
+            }
+          };
+
+          const wrapDraggable = (node) => (
+            <DraggableStudioAppliance
+              key={p.key}
+              onSelect={() => onSelectAppliance && onSelectAppliance(offsetKey, p.applianceId || null)}
+              onDraggingChange={setIsDraggingAppliance}
+              onDragCommitDelta={commitDrag}
+            >
+              {node}
+            </DraggableStudioAppliance>
+          );
+
           switch (p.type) {
             case 'counterBay':
               return (
@@ -315,53 +430,29 @@ export const RealisticScene3D = forwardRef(({
                 </group>
               );
             case 'stove':
-              return (
-                <group
-                  key={p.key}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectAppliance && onSelectAppliance('stove');
-                  }}
-                >
-                  <StoveAppliance
-                    width={p.widthM}
-                    depth={p.depthM}
-                    position={p.position}
-                    rotationY={p.rotationY}
-                  />
-                </group>
+              return wrapDraggable(
+                <StoveAppliance
+                  width={p.widthM}
+                  depth={p.depthM}
+                  position={p.position}
+                  rotationY={p.rotationY}
+                />
               );
             case 'chimney':
-              return (
-                <group
-                  key={p.key}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectAppliance && onSelectAppliance('chimney');
-                  }}
-                >
-                  <ChimneyAppliance
-                    width={p.width}
-                    roomHeightM={roomHm}
-                    mountBaseY={p.mountBaseY}
-                    maxTopY={p.maxTopY}
-                    chimneyStyle={p.chimneyStyle || applianceOptions.chimneyStyle}
-                    position={p.position}
-                    rotationY={p.rotationY}
-                  />
-                </group>
+              return wrapDraggable(
+                <ChimneyAppliance
+                  width={p.width}
+                  roomHeightM={roomHm}
+                  mountBaseY={p.mountBaseY}
+                  maxTopY={p.maxTopY}
+                  chimneyStyle={p.chimneyStyle || applianceOptions.chimneyStyle}
+                  position={p.position}
+                  rotationY={p.rotationY}
+                />
               );
             case 'tallOven':
-              return (
-                <group
-                  key={p.key}
-                  position={p.position}
-                  rotation={[0, p.rotationY || 0, 0]}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectAppliance && onSelectAppliance('oven');
-                  }}
-                >
+              return wrapDraggable(
+                <group position={p.position} rotation={[0, p.rotationY || 0, 0]}>
                   <mesh position={[0, -p.heightM / 2 + 0.05, -0.025]}>
                     <boxGeometry args={[p.widthM - 0.02, 0.1, p.depthM - 0.05]} />
                     <meshStandardMaterial color="#020617" roughness={0.9} />
@@ -378,16 +469,8 @@ export const RealisticScene3D = forwardRef(({
                 </group>
               );
             case 'underCounterOvenBay':
-              return (
-                <group
-                  key={p.key}
-                  position={p.position}
-                  rotation={[0, p.rotationY || 0, 0]}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectAppliance && onSelectAppliance('oven');
-                  }}
-                >
+              return wrapDraggable(
+                <group position={p.position} rotation={[0, p.rotationY || 0, 0]}>
                   <mesh position={[0, -p.heightM / 2 + 0.05, -0.035]} castShadow receiveShadow>
                     <boxGeometry args={[p.widthM - 0.01, 0.1, p.depthM - 0.07]} />
                     <meshStandardMaterial color="#020617" roughness={0.9} />
@@ -413,69 +496,29 @@ export const RealisticScene3D = forwardRef(({
                 </group>
               );
             case 'oven':
-              return (
-                <group
-                  key={p.key}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectAppliance && onSelectAppliance('oven');
-                  }}
-                >
-                  <OvenAppliance position={p.position} rotationY={p.rotationY} />
-                </group>
+              return wrapDraggable(
+                <OvenAppliance position={p.position} rotationY={p.rotationY} />
               );
             case 'airFryer':
-              return (
-                <group
-                  key={p.key}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectAppliance && onSelectAppliance('airFryer');
-                  }}
-                >
-                  <AirFryerAppliance position={p.position} rotationY={p.rotationY} />
-                </group>
+              return wrapDraggable(
+                <AirFryerAppliance position={p.position} rotationY={p.rotationY} />
               );
             case 'mixer':
-              return (
-                <group
-                  key={p.key}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectAppliance && onSelectAppliance('mixer');
-                  }}
-                >
-                  <MixerAppliance position={p.position} rotationY={p.rotationY} />
-                </group>
+              return wrapDraggable(
+                <MixerAppliance position={p.position} rotationY={p.rotationY} />
               );
             case 'dishwasher':
-              return (
-                <group
-                  key={p.key}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectAppliance && onSelectAppliance('dishwasher');
-                  }}
-                >
-                  <DishwasherAppliance
-                    position={p.position}
-                    rotationY={p.rotationY}
-                    standalone={true}
-                    countertopColor={counterColor}
-                  />
-                </group>
+              return wrapDraggable(
+                <DishwasherAppliance
+                  position={p.position}
+                  rotationY={p.rotationY}
+                  standalone={true}
+                  countertopColor={counterColor}
+                />
               );
             case 'fridge':
-              return (
-                <group
-                  key={p.key}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectAppliance && onSelectAppliance('fridge');
-                  }}
-                >
-                  <FridgeAppliance position={p.position} rotationY={p.rotationY} />
-                </group>
+              return wrapDraggable(
+                <FridgeAppliance position={p.position} rotationY={p.rotationY} />
               );
             default:
               return null;
@@ -643,7 +686,7 @@ export const RealisticScene3D = forwardRef(({
       <OrbitControls
         ref={controlsRef}
         makeDefault
-        enabled={isOrbitEnabled}
+        enabled={isOrbitEnabled && !isDraggingAppliance}
         target={[0, 1.2, 0]}
         minDistance={0.5}
         maxDistance={25}

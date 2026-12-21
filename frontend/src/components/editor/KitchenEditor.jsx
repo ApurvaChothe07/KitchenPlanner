@@ -10,6 +10,14 @@ import { ComparisonModal } from '../estimate/ComparisonModal';
 import { QuotationsModal } from '../quotation/QuotationsModal';
 import { designService } from '../../services/designService';
 import { clampWithinRoom, isCabinetColliding } from '../../utils/coordinates';
+import {
+  getDesignAppliances,
+  withDesignAppliances,
+  createPlacedAppliance,
+  findSupportingBaseHeightMm,
+  generateApplianceId,
+  getApplianceSpec
+} from '../../utils/applianceHelpers';
 import { generateLayoutCabinets, autoArrangeExistingCabinets } from '../../utils/layoutTemplates';
 import { RealisticVisualizer } from '../studio/RealisticVisualizer';
 import { AlertCircle } from 'lucide-react';
@@ -39,6 +47,7 @@ export const KitchenEditor = ({
 
   const [viewMode, setViewMode] = useState('2D'); // '2D' | '3D'
   const [selectedCabinetId, setSelectedCabinetId] = useState(null);
+  const [selectedApplianceId, setSelectedApplianceId] = useState(null);
   const [deletedCabinetIds, setDeletedCabinetIds] = useState([]);
   const [isDirty, setIsDirty] = useState(false);
   const [saveStatus, setSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved' | 'error'
@@ -159,11 +168,19 @@ export const KitchenEditor = ({
     setIsDirty(true);
   };
 
-  // Add Cabinet Handler from Catalog
-  const handleAddCabinet = (catalogItem) => {
-    // Determine spawn position near room corner or center
-    const posX = Math.min(100, Math.max(0, design.roomWidthMm - catalogItem.widthMm));
-    const posY = Math.min(100, Math.max(0, design.roomLengthMm - catalogItem.depthMm));
+  // Add Cabinet Handler from Catalog (supports Click-to-Add and Canvas Drag-and-Drop)
+  const handleAddCabinet = (catalogItem, dropCoords = null) => {
+    const rawX = dropCoords?.posX ?? Math.min(100, Math.max(0, design.roomWidthMm - catalogItem.widthMm));
+    const rawY = dropCoords?.posY ?? Math.min(100, Math.max(0, design.roomLengthMm - catalogItem.depthMm));
+    const clamped = clampWithinRoom(
+      rawX,
+      rawY,
+      catalogItem.widthMm,
+      catalogItem.depthMm,
+      design.roomWidthMm,
+      design.roomLengthMm,
+      0
+    );
 
     // Temporary unique negative ID for locally created items before database persistence
     const tempId = generateUniqueTempId();
@@ -175,8 +192,8 @@ export const KitchenEditor = ({
       widthMm: catalogItem.widthMm,
       depthMm: catalogItem.depthMm,
       heightMm: catalogItem.heightMm,
-      posX,
-      posY,
+      posX: clamped.posX,
+      posY: clamped.posY,
       posZ: catalogItem.posZ || 0,
       rotation: 0,
       carcassMaterial: catalogItem.carcassMaterial,
@@ -189,8 +206,120 @@ export const KitchenEditor = ({
       ...prev,
       cabinets: [...prev.cabinets, newCabinet]
     }));
+    setSelectedApplianceId(null);
     setSelectedCabinetId(tempId);
     setIsDirty(true);
+  };
+
+  // Placed Appliances CRUD (Synced across 2D, 3D & Realistic Studio)
+  const placedAppliances = React.useMemo(() => getDesignAppliances(design), [design]);
+
+  const handleSelectCabinet = (id) => {
+    setSelectedCabinetId(id);
+    if (id !== null && id !== undefined) setSelectedApplianceId(null);
+  };
+
+  const handleSelectAppliance = (id) => {
+    setSelectedApplianceId(id);
+    if (id !== null && id !== undefined) setSelectedCabinetId(null);
+  };
+
+  const handleAddAppliance = (specOrKind, dropCoords = {}) => {
+    let createdApp = null;
+    setDesign((prev) => {
+      createdApp = createPlacedAppliance(specOrKind, dropCoords, prev);
+      const current = getDesignAppliances(prev);
+      return withDesignAppliances(prev, [...current, createdApp]);
+    });
+    if (createdApp?.id) {
+      setSelectedCabinetId(null);
+      setSelectedApplianceId(createdApp.id);
+    }
+    setIsDirty(true);
+    return createdApp;
+  };
+
+  const handleMoveAppliance = (id, posX, posY, posZ, rotation) => {
+    setDesign((prev) => {
+      const current = getDesignAppliances(prev);
+      const next = current.map((app) => {
+        if (app.id !== id) return app;
+        const nextRot = rotation !== undefined && rotation !== null ? rotation : app.rotation || 0;
+        let nextPosZ = posZ !== undefined && posZ !== null ? posZ : app.posZ || 0;
+        // When dragged in 2D (posZ undefined), snap countertop appliances onto base cabinet top height
+        if ((posZ === undefined || posZ === null) && getApplianceSpec(app.kind).placementSurface === 'COUNTERTOP') {
+          const supportH = findSupportingBaseHeightMm(
+            posX,
+            posY,
+            app.widthMm,
+            app.depthMm,
+            nextRot,
+            prev.cabinets || []
+          );
+          if (supportH) nextPosZ = supportH;
+        }
+        return {
+          ...app,
+          posX,
+          posY,
+          posZ: nextPosZ,
+          rotation: nextRot
+        };
+      });
+      return withDesignAppliances(prev, next);
+    });
+    setIsDirty(true);
+  };
+
+  const handleUpdateAppliance = (updatedApp) => {
+    setDesign((prev) => {
+      const current = getDesignAppliances(prev);
+      return withDesignAppliances(
+        prev,
+        current.map((app) => (app.id === updatedApp.id ? updatedApp : app))
+      );
+    });
+    setIsDirty(true);
+  };
+
+  const handleDuplicateAppliance = (app) => {
+    const newId = generateApplianceId();
+    const duplicated = {
+      ...app,
+      id: newId,
+      posX: Math.min(Math.max(0, design.roomWidthMm - app.widthMm), app.posX + 50),
+      posY: Math.min(Math.max(0, design.roomLengthMm - app.depthMm), app.posY + 50)
+    };
+    setDesign((prev) => {
+      const current = getDesignAppliances(prev);
+      return withDesignAppliances(prev, [...current, duplicated]);
+    });
+    setSelectedCabinetId(null);
+    setSelectedApplianceId(newId);
+    setIsDirty(true);
+  };
+
+  const handleDeleteAppliance = (id) => {
+    setDesign((prev) => {
+      const current = getDesignAppliances(prev);
+      return withDesignAppliances(
+        prev,
+        current.filter((a) => a.id !== id)
+      );
+    });
+    if (selectedApplianceId === id) {
+      setSelectedApplianceId(null);
+    }
+    setIsDirty(true);
+  };
+
+  const handleDropCatalogItem = (payload, dropCoords) => {
+    if (!payload || !payload.item) return;
+    if (payload.kind === 'appliance') {
+      handleAddAppliance(payload.item, dropCoords);
+    } else {
+      handleAddCabinet(payload.item, dropCoords);
+    }
   };
 
   // Cabinet Move / Drag Handler (supports 2D and 3D)
@@ -366,6 +495,7 @@ export const KitchenEditor = ({
   };
 
   const selectedCabinet = design.cabinets.find((c) => c.id === selectedCabinetId);
+  const selectedAppliance = placedAppliances.find((a) => a.id === selectedApplianceId) || null;
   const isSelectedColliding = selectedCabinet
     ? design.cabinets.some((other) => isCabinetColliding(selectedCabinet, other))
     : false;
@@ -414,9 +544,12 @@ export const KitchenEditor = ({
 
       {/* Main Work Area */}
       <div className="flex-1 flex overflow-hidden">
-        {/* Left: Cabinet Catalogue (Visible in 2D & 3D planning modes) */}
+        {/* Left: Cabinet & Appliance Catalogue (Visible in 2D & 3D planning modes) */}
         {viewMode !== 'REALISTIC' && (
-          <CabinetCatalogPanel onAddCabinet={handleAddCabinet} />
+          <CabinetCatalogPanel
+            onAddCabinet={handleAddCabinet}
+            onAddAppliance={handleAddAppliance}
+          />
         )}
 
         {/* Center: Interactive Viewport (2D Konva, 3D React Three Fiber, or Realistic Studio) */}
@@ -427,10 +560,15 @@ export const KitchenEditor = ({
               roomLengthMm={design.roomLengthMm}
               layoutType={design.layoutType}
               cabinets={design.cabinets}
+              appliances={placedAppliances}
               roomMetadata={roomMetadata}
               selectedCabinetId={selectedCabinetId}
-              onSelectCabinet={setSelectedCabinetId}
+              selectedApplianceId={selectedApplianceId}
+              onSelectCabinet={handleSelectCabinet}
+              onSelectAppliance={handleSelectAppliance}
               onMoveCabinet={handleMoveCabinet}
+              onMoveAppliance={handleMoveAppliance}
+              onDropCatalogItem={handleDropCatalogItem}
             />
           ) : viewMode === '3D' ? (
             <KitchenScene3D
@@ -439,12 +577,20 @@ export const KitchenEditor = ({
               roomHeightMm={design.roomHeightMm}
               layoutType={design.layoutType}
               cabinets={design.cabinets}
+              appliances={placedAppliances}
               selectedCabinetId={selectedCabinetId}
-              onSelectCabinet={setSelectedCabinetId}
+              selectedApplianceId={selectedApplianceId}
+              onSelectCabinet={handleSelectCabinet}
+              onSelectAppliance={handleSelectAppliance}
               onMoveCabinet={handleMoveCabinet}
+              onMoveAppliance={handleMoveAppliance}
               onUpdateCabinet={handleUpdateCabinet}
+              onUpdateAppliance={handleUpdateAppliance}
               onDeleteCabinet={handleDeleteCabinet}
+              onDeleteAppliance={handleDeleteAppliance}
               onDuplicateCabinet={handleDuplicateCabinet}
+              onDuplicateAppliance={handleDuplicateAppliance}
+              onDropCatalogItem={handleDropCatalogItem}
               onAutoArrange={handleAutoArrange}
               onFallbackTo2D={() => setViewMode('2D')}
             />
@@ -455,19 +601,30 @@ export const KitchenEditor = ({
               onBackTo3D={() => setViewMode('3D')}
               onUpdateCabinet={handleUpdateCabinet}
               onApplyColorToType={handleApplyColorToType}
+              onAddAppliance={handleAddAppliance}
+              onMoveAppliance={handleMoveAppliance}
+              onUpdateAppliance={handleUpdateAppliance}
+              onDeleteAppliance={handleDeleteAppliance}
             />
           )}
         </div>
 
-        {/* Right: Selected Cabinet Properties Inspector (Visible in 2D & 3D planning modes) */}
+        {/* Right: Selected Unit Properties Inspector (Visible in 2D & 3D planning modes) */}
         {viewMode !== 'REALISTIC' && (
           <CabinetInspectorPanel
             cabinet={selectedCabinet}
+            appliance={selectedAppliance}
             isColliding={isSelectedColliding}
             onUpdateCabinet={handleUpdateCabinet}
+            onUpdateAppliance={handleUpdateAppliance}
             onDeleteCabinet={handleDeleteCabinet}
+            onDeleteAppliance={handleDeleteAppliance}
             onDuplicateCabinet={handleDuplicateCabinet}
-            onDeselect={() => setSelectedCabinetId(null)}
+            onDuplicateAppliance={handleDuplicateAppliance}
+            onDeselect={() => {
+              setSelectedCabinetId(null);
+              setSelectedApplianceId(null);
+            }}
             onApplyColorToType={handleApplyColorToType}
             onApplyHandleToAll={handleApplyHandleToAll}
           />
