@@ -711,17 +711,37 @@ export const generateLayoutCabinets = (layoutType, roomWidthMm, roomLengthMm, ro
   return cabinets;
 };
 
+const rotateBySeed = (arr, seed = 0) => {
+  if (!arr || arr.length <= 1 || !seed) return arr;
+  const shift = ((seed % arr.length) + arr.length) % arr.length;
+  return shift === 0 ? arr : [...arr.slice(shift), ...arr.slice(0, shift)];
+};
+
+export const buildLayoutSignature = (cabinets = [], appliances = []) => {
+  const cSig = cabinets
+    .map((c) => `${c.id}:${c.posX},${c.posY},${c.posZ || 0},${c.rotation || 0}`)
+    .sort()
+    .join('|');
+  const aSig = appliances
+    .map((a) => `${a.id}:${a.posX},${a.posY},${a.posZ || 0},${a.rotation || 0}`)
+    .sort()
+    .join('|');
+  return `${cSig}__${aSig}`;
+};
+
 /**
  * Auto-Arrange ALL existing and user-added cabinets into the active architectural layout shape.
  * Preserves each cabinet's unique ID, dimensions, finishColor, materials, and notes,
  * and automatically repositions them along active walls with ergonomic workflow spacing.
+ * Pass an incrementing variantSeed (>0) to produce a fresh valid arrangement on each click.
  */
 export const autoArrangeExistingCabinets = (
   cabinets,
   layoutType = 'L_SHAPED',
   roomWidthMm = 4500,
   roomLengthMm = 3600,
-  roomHeightMm = 2800
+  roomHeightMm = 2800,
+  variantSeed = 0
 ) => {
   if (!cabinets || cabinets.length === 0) return [];
 
@@ -879,31 +899,88 @@ export const autoArrangeExistingCabinets = (
     return -1;
   };
 
-  // Combine floor units in ergonomic sequence:
-  // Corner -> Storage/Tall -> Sink/Wet prep -> Workspace/Prep -> Drawers -> Cooktop/Hob -> Misc
-  const floorUnits = [
-    ...cornerBaseUnits,
-    ...sinkUnits,
-    ...baseUnits,
-    ...drawerUnits,
-    ...hobUnits,
-    ...otherUnits,
-    ...tallUnits
-  ];
+  // Combine floor units in ergonomic sequence (varied cleanly per variantSeed):
+  const seed = Math.max(0, parseInt(variantSeed, 10) || 0);
+  const sinkSeq = rotateBySeed(sinkUnits, seed);
+  const baseSeq = rotateBySeed(baseUnits, seed);
+  const drawerSeq = rotateBySeed(drawerUnits, seed);
+  const hobSeq = rotateBySeed(hobUnits, seed);
+  const otherSeq = rotateBySeed(otherUnits, seed);
+  const tallSeq = rotateBySeed(tallUnits, seed);
+
+  const zoneMode = seed % 4;
+  let floorUnits;
+  if (zoneMode === 1) {
+    floorUnits = [
+      ...cornerBaseUnits,
+      ...tallSeq,
+      ...hobSeq,
+      ...drawerSeq,
+      ...baseSeq,
+      ...sinkSeq,
+      ...otherSeq
+    ];
+  } else if (zoneMode === 2) {
+    floorUnits = [
+      ...cornerBaseUnits,
+      ...baseSeq,
+      ...hobSeq,
+      ...sinkSeq,
+      ...drawerSeq,
+      ...otherSeq,
+      ...tallSeq
+    ];
+  } else if (zoneMode === 3) {
+    floorUnits = [
+      ...cornerBaseUnits,
+      ...drawerSeq,
+      ...sinkSeq,
+      ...hobSeq,
+      ...baseSeq,
+      ...tallSeq,
+      ...otherSeq
+    ];
+  } else {
+    floorUnits = [
+      ...cornerBaseUnits,
+      ...sinkSeq,
+      ...baseSeq,
+      ...drawerSeq,
+      ...hobSeq,
+      ...otherSeq,
+      ...tallSeq
+    ];
+  }
 
   // 1. Arrange Floor Units along layout active walls
   switch (layoutType) {
     case 'STRAIGHT': {
+      const rightToLeft = seed % 2 === 1;
       let curX = 0;
       let bottomX = 0;
 
       floorUnits.forEach((cab) => {
-        let res = placeOnTopWall(cab, curX, 0);
-        if (res !== -1) {
-          curX = res;
+        if (rightToLeft) {
+          const maxX = Math.max(0, roomWidthMm - cab.widthMm);
+          let placed = false;
+          for (let x = maxX; x >= 0; x -= 50) {
+            if (tryPlaceCab(cab, x, 0, 0, 0)) {
+              placed = true;
+              break;
+            }
+          }
+          if (!placed) {
+            let bRes = placeOnBottomWall(cab, bottomX, 0);
+            if (bRes !== -1) bottomX = bRes;
+          }
         } else {
-          let bRes = placeOnBottomWall(cab, bottomX, 0);
-          if (bRes !== -1) bottomX = bRes;
+          let res = placeOnTopWall(cab, curX, 0);
+          if (res !== -1) {
+            curX = res;
+          } else {
+            let bRes = placeOnBottomWall(cab, bottomX, 0);
+            if (bRes !== -1) bottomX = bRes;
+          }
         }
       });
       break;
@@ -914,10 +991,15 @@ export const autoArrangeExistingCabinets = (
       let leftY = 600;
       let rightY = 600;
       let bottomX = 600;
+      const flipWalls = seed % 2 === 1;
 
       floorUnits.forEach((cab, idx) => {
         let placed = false;
-        const preferTop = cab.cabinetType === 'SINK_BASE' || (idx % 2 === 0);
+        const sinkPref = flipWalls ? false : true;
+        const preferTop =
+          cab.cabinetType === 'SINK_BASE'
+            ? sinkPref
+            : ((idx + seed) % 2 === 0);
 
         if (preferTop) {
           let res = placeOnTopWall(cab, topX, 0);
@@ -968,12 +1050,20 @@ export const autoArrangeExistingCabinets = (
       let leftY = 600;
       let rightY = 600;
       let bottomX = 600;
+      const sinkWall = seed % 3; // 0 = Top, 1 = Left, 2 = Right
 
       floorUnits.forEach((cab, idx) => {
         let placed = false;
-        const target = idx % 3;
+        const target =
+          cab.cabinetType === 'SINK_BASE'
+            ? sinkWall === 0
+              ? 1
+              : sinkWall === 1
+              ? 0
+              : 2
+            : (idx + seed) % 3;
 
-        if (target === 1 || cab.cabinetType === 'SINK_BASE') {
+        if (target === 1) {
           let res = placeOnTopWall(cab, topX, 0);
           if (res !== -1) {
             topX = res;
@@ -1028,10 +1118,12 @@ export const autoArrangeExistingCabinets = (
       let rightY = 100;
       let topX = 600;
       let bottomX = 600;
+      const flipSides = seed % 2 === 1;
 
       floorUnits.forEach((cab, idx) => {
         let placed = false;
-        const preferLeft = (cab.cabinetType === 'SINK_BASE') || (idx % 2 === 0);
+        const basePref = (cab.cabinetType === 'SINK_BASE') || ((idx + seed) % 2 === 0);
+        const preferLeft = flipSides ? !basePref : basePref;
 
         if (preferLeft) {
           let lRes = placeOnLeftWall(cab, leftY, 0);
@@ -1081,13 +1173,27 @@ export const autoArrangeExistingCabinets = (
       const islandUnits = [];
       const maxIslandWidth = Math.max(600, roomWidthMm - 1800);
       let islandCurrentWidth = 0;
+      const islandMode = seed % 3;
 
       floorUnits.forEach((cab) => {
+        const eligibleIsland =
+          islandMode === 1
+            ? cab.cabinetType === 'SINK_BASE' ||
+              cab.cabinetType === 'DRAWER_BASE' ||
+              cab.cabinetType === 'TWO_DRAWER_BASE' ||
+              cab.cabinetType === 'BASE'
+            : islandMode === 2
+            ? cab.cabinetType === 'DRAWER_BASE' ||
+              cab.cabinetType === 'ONE_DRAWER_BASE' ||
+              cab.cabinetType === 'TWO_DRAWER_BASE' ||
+              cab.cabinetType === 'DOUBLE_DOOR_BASE'
+            : cab.cabinetType === 'HOB_BASE' ||
+              cab.cabinetType === 'DRAWER_BASE' ||
+              cab.cabinetType === 'ONE_DRAWER_BASE' ||
+              cab.cabinetType === 'TWO_DRAWER_BASE';
+
         if (
-          (cab.cabinetType === 'HOB_BASE' ||
-            cab.cabinetType === 'DRAWER_BASE' ||
-            cab.cabinetType === 'ONE_DRAWER_BASE' ||
-            cab.cabinetType === 'TWO_DRAWER_BASE') &&
+          eligibleIsland &&
           islandUnits.length < 3 &&
           islandCurrentWidth + cab.widthMm <= maxIslandWidth
         ) {
@@ -1098,14 +1204,21 @@ export const autoArrangeExistingCabinets = (
         }
       });
 
-      // Perimeter Run along Top Wall (Y = 0)
-      // Handles face SOUTH (opposite to top wall), rotation = 0
-      let perimX = 100;
+      // Perimeter Run along Top Wall & Side Walls
+      let perimX = seed % 2 === 1 ? 0 : 100;
       let leftY = 600;
       let rightY = 600;
       let bottomX = 600;
 
-      perimeterUnits.forEach((cab) => {
+      perimeterUnits.forEach((cab, idx) => {
+        const tryLeftFirst = seed % 2 === 1 && idx % 3 === 1;
+        if (tryLeftFirst) {
+          let lRes = placeOnLeftWall(cab, leftY, 0);
+          if (lRes !== -1) {
+            leftY = lRes;
+            return;
+          }
+        }
         let res = placeOnTopWall(cab, perimX, 0);
         if (res !== -1) {
           perimX = res;
@@ -1195,7 +1308,10 @@ export const autoArrangeExistingCabinets = (
       solidWalls.push(w);
     }
   });
-  const orderedWallUnits = [...solidWalls, ...cornerAccentWalls];
+  const solidSeq = rotateBySeed(solidWalls, seed);
+  const accentSeq = rotateBySeed(cornerAccentWalls, seed);
+  const orderedWallUnits =
+    seed % 2 === 1 ? [...accentSeq, ...solidSeq] : [...solidSeq, ...accentSeq];
 
   // 2. Arrange Overhead Wall Units along perimeter walls (place L-corner overheads first)
   wallCornerUnits.forEach((wc) => {
@@ -1446,21 +1562,61 @@ export const autoArrangeLayoutAndAppliances = (
   layoutType = 'L_SHAPED',
   roomWidthMm = 4500,
   roomLengthMm = 3600,
-  roomHeightMm = 2800
+  roomHeightMm = 2800,
+  variantSeed = 0
 ) => {
   const placedAppliances = Array.isArray(appliances) ? appliances : [];
-  if (placedAppliances.length === 0) {
-    return {
-      cabinets: autoArrangeExistingCabinets(
-        cabinets,
-        layoutType,
-        roomWidthMm,
-        roomLengthMm,
-        roomHeightMm
-      ),
-      appliances: []
-    };
+  const baselineSig = buildLayoutSignature(cabinets, placedAppliances);
+
+  const runSinglePass = (passSeed) => {
+    if (placedAppliances.length === 0) {
+      return {
+        cabinets: autoArrangeExistingCabinets(
+          cabinets,
+          layoutType,
+          roomWidthMm,
+          roomLengthMm,
+          roomHeightMm,
+          passSeed
+        ),
+        appliances: []
+      };
+    }
+
+    return runUnifiedArrangePass(
+      cabinets,
+      placedAppliances,
+      layoutType,
+      roomWidthMm,
+      roomLengthMm,
+      roomHeightMm,
+      passSeed
+    );
+  };
+
+  let result = runSinglePass(variantSeed);
+  if (variantSeed > 0) {
+    let attempt = 1;
+    while (
+      attempt <= 6 &&
+      buildLayoutSignature(result.cabinets, result.appliances) === baselineSig
+    ) {
+      result = runSinglePass(variantSeed + attempt);
+      attempt += 1;
+    }
   }
+  return result;
+};
+
+const runUnifiedArrangePass = (
+  cabinets,
+  placedAppliances,
+  layoutType,
+  roomWidthMm,
+  roomLengthMm,
+  roomHeightMm,
+  variantSeed = 0
+) => {
 
   // 1. Co-arrange floor-standing appliances (fridge, dishwasher) & chimneys directly inside
   //    the collision-free wall/floor arrangement solver so cabinets never overlap them.
@@ -1507,7 +1663,8 @@ export const autoArrangeLayoutAndAppliances = (
     layoutType,
     roomWidthMm,
     roomLengthMm,
-    roomHeightMm
+    roomHeightMm,
+    variantSeed
   );
 
   const arrangedCabinets = [];
@@ -1701,6 +1858,10 @@ export const autoArrangeLayoutAndAppliances = (
 
     if (candidates.length === 0) return null;
     candidates.sort((a, b) => b.score - a.score);
+    if (variantSeed > 0 && app.kind !== 'stove' && candidates.length > 1) {
+      const topPool = candidates.slice(0, Math.min(6, candidates.length));
+      return topPool[variantSeed % topPool.length];
+    }
     return candidates[0];
   };
 

@@ -12,7 +12,8 @@ import { isCabinetColliding } from './coordinates.js';
 import {
   generateLayoutCabinets,
   autoArrangeLayoutAndAppliances,
-  generateAestheticReferenceKitchen
+  generateAestheticReferenceKitchen,
+  buildLayoutSignature
 } from './layoutTemplates.js';
 
 console.log('Running Appliance Helpers & 2D/3D Sync Unit Tests...');
@@ -193,4 +194,45 @@ console.log('✓ Zero-overlap Auto-Arrange verified for all 7 appliances across 
   }
 });
 console.log('✓ Reference Aesthetic Kitchen layout integrity and zero-collision verified');
+
+// 8. Sequential Auto-Arrange clicks generate distinct non-overlapping arrangements
+['STRAIGHT', 'L_SHAPED', 'U_SHAPED', 'PARALLEL', 'ISLAND'].forEach((layout) => {
+  let curCabs = generateLayoutCabinets(layout, 4500, 3600, 2800);
+  let curApps = overlappingAll7.map((a) => ({ ...a }));
+  const seenSigs = new Set([buildLayoutSignature(curCabs, curApps)]);
+
+  for (let clickSeed = 1; clickSeed <= 4; clickSeed++) {
+    const next = autoArrangeLayoutAndAppliances(
+      curCabs,
+      curApps,
+      layout,
+      4500,
+      3600,
+      2800,
+      clickSeed
+    );
+    const sig = buildLayoutSignature(next.cabinets, next.appliances);
+    assert.strictEqual(
+      sig !== buildLayoutSignature(curCabs, curApps),
+      true,
+      `Auto-Arrange click ${clickSeed} in ${layout} must differ from previous arrangement`
+    );
+    seenSigs.add(sig);
+    curCabs = next.cabinets;
+    curApps = next.appliances;
+
+    // Zero collisions between any cabinets on every variation click
+    for (let i = 0; i < curCabs.length; i++) {
+      for (let j = i + 1; j < curCabs.length; j++) {
+        assert.strictEqual(
+          isCabinetColliding(curCabs[i], curCabs[j]),
+          false,
+          `Variation click ${clickSeed} in ${layout} must not collide cabinets`
+        );
+      }
+    }
+  }
+  assert.ok(seenSigs.size >= 3, `Expected multiple distinct variations for ${layout}, got ${seenSigs.size}`);
+});
+console.log('✓ Distinct multi-click Auto-Arrange variations with zero collisions verified across all 5 layouts');
 console.log('\nALL APPLIANCE HELPER TESTS PASSED SUCCESSFULLY!');

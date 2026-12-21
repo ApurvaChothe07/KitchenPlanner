@@ -54,6 +54,7 @@ export const KitchenEditor = ({
   const [viewMode, setViewMode] = useState('2D'); // '2D' | '3D'
   const [selectedCabinetId, setSelectedCabinetId] = useState(null);
   const [selectedApplianceId, setSelectedApplianceId] = useState(null);
+  const [autoArrangeSeed, setAutoArrangeSeed] = useState(0);
   const [deletedCabinetIds, setDeletedCabinetIds] = useState([]);
   const [isDirty, setIsDirty] = useState(false);
   const [saveStatus, setSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved' | 'error'
@@ -138,8 +139,10 @@ export const KitchenEditor = ({
     setIsDirty(true);
   };
 
-  // Auto-Arrange ALL Cabinets AND Placed Appliances cleanly with zero overlaps
+  // Auto-Arrange ALL Cabinets AND Placed Appliances cleanly with zero overlaps (varies on each click)
   const handleAutoArrange = () => {
+    const nextSeed = autoArrangeSeed + 1;
+    setAutoArrangeSeed(nextSeed);
     const currentAppliances = getDesignAppliances(design);
 
     // If no cabinets exist yet, generate starter cabinets AND arrange any placed appliances onto them
@@ -157,7 +160,8 @@ export const KitchenEditor = ({
           design.layoutType,
           design.roomWidthMm,
           design.roomLengthMm,
-          design.roomHeightMm
+          design.roomHeightMm,
+          nextSeed
         );
       setDesign((prev) =>
         withDesignAppliances({ ...prev, cabinets: arrangedCabs }, arrangedApps)
@@ -176,7 +180,8 @@ export const KitchenEditor = ({
         design.layoutType,
         design.roomWidthMm,
         design.roomLengthMm,
-        design.roomHeightMm
+        design.roomHeightMm,
+        nextSeed
       );
 
     setDesign((prev) =>
