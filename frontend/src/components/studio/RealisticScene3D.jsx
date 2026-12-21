@@ -7,6 +7,7 @@ import {
   computeStudioApplianceLayout,
   DEFAULT_STUDIO_APPLIANCES,
   DEFAULT_APPLIANCE_OPTIONS,
+  DEFAULT_APPLIANCE_OFFSETS,
   StoveAppliance,
   ChimneyAppliance,
   OvenAppliance,
@@ -31,6 +32,7 @@ export const RealisticScene3D = forwardRef(({
   includeAppliances = true,
   studioAppliances = DEFAULT_STUDIO_APPLIANCES,
   applianceOptions = DEFAULT_APPLIANCE_OPTIONS,
+  applianceOffsets = DEFAULT_APPLIANCE_OFFSETS,
   globalHandleOverride = 'CUSTOM',
   globalRollingColorOverride = 'CUSTOM',
   enableGlassShowcase = false,
@@ -38,6 +40,7 @@ export const RealisticScene3D = forwardRef(({
   calibration = { scale: 1, offsetX: 0, offsetY: 0, offsetZ: 0, rotationY: 0 },
   selectedCabinetId = null,
   onSelectCabinet,
+  onSelectAppliance,
   isOrbitEnabled = true,
   onCameraChange
 }, ref) => {
@@ -72,8 +75,14 @@ export const RealisticScene3D = forwardRef(({
   // Compute non-overlapping Studio appliance placements & cabinet assignments
   const applianceLayout = useMemo(
     () =>
-      computeStudioApplianceLayout(design, studioAppliances, includeAppliances, applianceOptions),
-    [design, studioAppliances, includeAppliances, applianceOptions]
+      computeStudioApplianceLayout(
+        design,
+        studioAppliances,
+        includeAppliances,
+        applianceOptions,
+        applianceOffsets
+      ),
+    [design, studioAppliances, includeAppliances, applianceOptions, applianceOffsets]
   );
 
   // Load uploaded site photo as a real 3D sRGB texture for 3D Architectural Room walls
@@ -276,8 +285,10 @@ export const RealisticScene3D = forwardRef(({
             isUnderCounterOvenAssigned={applianceLayout.underCounterOvenCabId === cabinet.id}
             isFridgeEnabled={Boolean(studioAppliances?.fridge)}
             isChimneyEnabled={Boolean(studioAppliances?.chimney)}
+            applianceOffsets={applianceOffsets}
             isSelected={selectedCabinetId === cabinet.id}
             onSelectCabinet={onSelectCabinet}
+            onSelectAppliance={onSelectAppliance}
           />
         ))}
 
@@ -305,30 +316,52 @@ export const RealisticScene3D = forwardRef(({
               );
             case 'stove':
               return (
-                <StoveAppliance
+                <group
                   key={p.key}
-                  width={p.widthM}
-                  depth={p.depthM}
-                  position={p.position}
-                  rotationY={p.rotationY}
-                />
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectAppliance && onSelectAppliance('stove');
+                  }}
+                >
+                  <StoveAppliance
+                    width={p.widthM}
+                    depth={p.depthM}
+                    position={p.position}
+                    rotationY={p.rotationY}
+                  />
+                </group>
               );
             case 'chimney':
               return (
-                <ChimneyAppliance
+                <group
                   key={p.key}
-                  width={p.width}
-                  roomHeightM={roomHm}
-                  mountBaseY={p.mountBaseY}
-                  maxTopY={p.maxTopY}
-                  chimneyStyle={p.chimneyStyle || applianceOptions.chimneyStyle}
-                  position={p.position}
-                  rotationY={p.rotationY}
-                />
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectAppliance && onSelectAppliance('chimney');
+                  }}
+                >
+                  <ChimneyAppliance
+                    width={p.width}
+                    roomHeightM={roomHm}
+                    mountBaseY={p.mountBaseY}
+                    maxTopY={p.maxTopY}
+                    chimneyStyle={p.chimneyStyle || applianceOptions.chimneyStyle}
+                    position={p.position}
+                    rotationY={p.rotationY}
+                  />
+                </group>
               );
             case 'tallOven':
               return (
-                <group key={p.key} position={p.position} rotation={[0, p.rotationY || 0, 0]}>
+                <group
+                  key={p.key}
+                  position={p.position}
+                  rotation={[0, p.rotationY || 0, 0]}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectAppliance && onSelectAppliance('oven');
+                  }}
+                >
                   <mesh position={[0, -p.heightM / 2 + 0.05, -0.025]}>
                     <boxGeometry args={[p.widthM - 0.02, 0.1, p.depthM - 0.05]} />
                     <meshStandardMaterial color="#020617" roughness={0.9} />
@@ -346,7 +379,15 @@ export const RealisticScene3D = forwardRef(({
               );
             case 'underCounterOvenBay':
               return (
-                <group key={p.key} position={p.position} rotation={[0, p.rotationY || 0, 0]}>
+                <group
+                  key={p.key}
+                  position={p.position}
+                  rotation={[0, p.rotationY || 0, 0]}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectAppliance && onSelectAppliance('oven');
+                  }}
+                >
                   <mesh position={[0, -p.heightM / 2 + 0.05, -0.035]} castShadow receiveShadow>
                     <boxGeometry args={[p.widthM - 0.01, 0.1, p.depthM - 0.07]} />
                     <meshStandardMaterial color="#020617" roughness={0.9} />
@@ -372,23 +413,70 @@ export const RealisticScene3D = forwardRef(({
                 </group>
               );
             case 'oven':
-              return <OvenAppliance key={p.key} position={p.position} rotationY={p.rotationY} />;
+              return (
+                <group
+                  key={p.key}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectAppliance && onSelectAppliance('oven');
+                  }}
+                >
+                  <OvenAppliance position={p.position} rotationY={p.rotationY} />
+                </group>
+              );
             case 'airFryer':
-              return <AirFryerAppliance key={p.key} position={p.position} rotationY={p.rotationY} />;
+              return (
+                <group
+                  key={p.key}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectAppliance && onSelectAppliance('airFryer');
+                  }}
+                >
+                  <AirFryerAppliance position={p.position} rotationY={p.rotationY} />
+                </group>
+              );
             case 'mixer':
-              return <MixerAppliance key={p.key} position={p.position} rotationY={p.rotationY} />;
+              return (
+                <group
+                  key={p.key}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectAppliance && onSelectAppliance('mixer');
+                  }}
+                >
+                  <MixerAppliance position={p.position} rotationY={p.rotationY} />
+                </group>
+              );
             case 'dishwasher':
               return (
-                <DishwasherAppliance
+                <group
                   key={p.key}
-                  position={p.position}
-                  rotationY={p.rotationY}
-                  standalone={true}
-                  countertopColor={counterColor}
-                />
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectAppliance && onSelectAppliance('dishwasher');
+                  }}
+                >
+                  <DishwasherAppliance
+                    position={p.position}
+                    rotationY={p.rotationY}
+                    standalone={true}
+                    countertopColor={counterColor}
+                  />
+                </group>
               );
             case 'fridge':
-              return <FridgeAppliance key={p.key} position={p.position} rotationY={p.rotationY} />;
+              return (
+                <group
+                  key={p.key}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectAppliance && onSelectAppliance('fridge');
+                  }}
+                >
+                  <FridgeAppliance position={p.position} rotationY={p.rotationY} />
+                </group>
+              );
             default:
               return null;
           }

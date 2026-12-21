@@ -18,7 +18,8 @@ import {
   getCabinetChimneyStyle,
   getTallApplianceType,
   getRollingShutterColor,
-  getCornerWingDepthMm
+  getCornerWingDepthMm,
+  getCornerLayoutMode
 } from '../../utils/coordinates';
 
 const CABINET_COLORS = {
@@ -121,6 +122,8 @@ export const CabinetItem = ({
       ? 'OVEN+AF+MX'
       : '';
   const wingDepthPx = isLCorner ? mmToPx(getCornerWingDepthMm(cabinet), scale) : depthPx;
+  const cornerMode = isLCorner ? getCornerLayoutMode(cabinet) : 'DOORS';
+  const isHalfBlockedCorner = cabinet.cabinetType === 'CORNER' && cornerMode !== 'DOORS';
   const frontAccentColor = isSelected
     ? '#22c55e'
     : tallApplianceType === 'FRIDGE'
@@ -216,14 +219,113 @@ export const CabinetItem = ({
             shadowBlur={isSelected ? 10 : 4}
             shadowOpacity={isSelected ? 0.7 : 0.3}
           />
-          {/* Inner L-shaped door front accents */}
-          <Line
-            points={[widthPx - 2, wingDepthPx - 3, wingDepthPx - 3, wingDepthPx - 3, wingDepthPx - 3, depthPx - 2]}
-            stroke={frontAccentColor}
-            strokeWidth={shutterTag ? 3.5 : 2.5}
-            dash={frontDash}
-            listening={false}
-          />
+          {/* Half-Blocked Blind Panel vs Active Drawer Fronts on L-Corner */}
+          {isHalfBlockedCorner ? (
+            cornerMode === 'BLOCK_LEFT_DRAWERS' ? (
+              <>
+                {/* Blocked Left Wing Hatch */}
+                <Rect
+                  x={1}
+                  y={wingDepthPx}
+                  width={Math.max(4, wingDepthPx - 2)}
+                  height={Math.max(4, depthPx - wingDepthPx - 1)}
+                  fill="rgba(2, 6, 23, 0.52)"
+                  listening={false}
+                />
+                <Line
+                  points={[3, wingDepthPx + 3, wingDepthPx - 3, depthPx - 3]}
+                  stroke="#94a3b8"
+                  strokeWidth={1.2}
+                  dash={[3, 3]}
+                  listening={false}
+                />
+                <Line
+                  points={[wingDepthPx - 3, wingDepthPx + 3, 3, depthPx - 3]}
+                  stroke="#94a3b8"
+                  strokeWidth={1.2}
+                  dash={[3, 3]}
+                  listening={false}
+                />
+                {/* Blocked Inner Edge */}
+                <Line
+                  points={[wingDepthPx - 2, wingDepthPx, wingDepthPx - 2, depthPx - 2]}
+                  stroke="#475569"
+                  strokeWidth={2}
+                  listening={false}
+                />
+                {/* Drawers Active Right Half Front */}
+                <Line
+                  points={[wingDepthPx + 2, wingDepthPx - 3, widthPx - 2, wingDepthPx - 3]}
+                  stroke={frontAccentColor}
+                  strokeWidth={3.5}
+                  listening={false}
+                />
+                <Line
+                  points={[wingDepthPx + 4, wingDepthPx - 8, widthPx - 4, wingDepthPx - 8]}
+                  stroke={frontAccentColor}
+                  strokeWidth={1.4}
+                  dash={[4, 2]}
+                  listening={false}
+                />
+              </>
+            ) : (
+              <>
+                {/* Blocked Right Wing Hatch */}
+                <Rect
+                  x={wingDepthPx}
+                  y={1}
+                  width={Math.max(4, widthPx - wingDepthPx - 1)}
+                  height={Math.max(4, wingDepthPx - 2)}
+                  fill="rgba(2, 6, 23, 0.52)"
+                  listening={false}
+                />
+                <Line
+                  points={[wingDepthPx + 3, 3, widthPx - 3, wingDepthPx - 3]}
+                  stroke="#94a3b8"
+                  strokeWidth={1.2}
+                  dash={[3, 3]}
+                  listening={false}
+                />
+                <Line
+                  points={[widthPx - 3, 3, wingDepthPx + 3, wingDepthPx - 3]}
+                  stroke="#94a3b8"
+                  strokeWidth={1.2}
+                  dash={[3, 3]}
+                  listening={false}
+                />
+                {/* Blocked Inner Edge */}
+                <Line
+                  points={[wingDepthPx, wingDepthPx - 2, widthPx - 2, wingDepthPx - 2]}
+                  stroke="#475569"
+                  strokeWidth={2}
+                  listening={false}
+                />
+                {/* Drawers Active Left Half Front */}
+                <Line
+                  points={[wingDepthPx - 3, wingDepthPx + 2, wingDepthPx - 3, depthPx - 2]}
+                  stroke={frontAccentColor}
+                  strokeWidth={3.5}
+                  listening={false}
+                />
+                <Line
+                  points={[wingDepthPx - 8, wingDepthPx + 4, wingDepthPx - 8, depthPx - 4]}
+                  stroke={frontAccentColor}
+                  strokeWidth={1.4}
+                  dash={[4, 2]}
+                  listening={false}
+                />
+              </>
+            )
+          ) : (
+            /* Classic Inner L-shaped door front accents */
+            <Line
+              points={[widthPx - 2, wingDepthPx - 3, wingDepthPx - 3, wingDepthPx - 3, wingDepthPx - 3, depthPx - 2]}
+              stroke={frontAccentColor}
+              strokeWidth={shutterTag ? 3.5 : 2.5}
+              dash={frontDash}
+              listening={false}
+            />
+          )}
         </>
       ) : (
         <>
@@ -274,7 +376,15 @@ export const CabinetItem = ({
           <Text
             x={4}
             y={4}
-            text={isLCorner ? (cabinet.cabinetType === 'WALL_CORNER' ? 'L-WALL CORNER' : 'L-CORNER') : cabinet.cabinetType.replace(/_/g, ' ')}
+            text={
+              isLCorner
+                ? cabinet.cabinetType === 'WALL_CORNER'
+                  ? 'L-WALL CORNER'
+                  : isHalfBlockedCorner
+                  ? 'L-CORNER (BLK+DRW)'
+                  : 'L-CORNER'
+                : cabinet.cabinetType.replace(/_/g, ' ')
+            }
             fontSize={Math.max(8, Math.min(11, widthPx / 8))}
             fill={textColor}
             fontStyle="bold"

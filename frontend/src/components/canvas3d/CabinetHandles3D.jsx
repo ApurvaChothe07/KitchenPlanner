@@ -220,26 +220,47 @@ export const DoorHandles3D = ({
 export const DrawerHandles3D = ({
   handleType = 'SLIM_HANDLE',
   drawerCount = 1,
+  drawerRatios = null,
   width,
   height,
   doorZ,
   centerY = 0,
+  position = [0, 0, 0],
+  rotation = [0, 0, 0],
   renderDividers = true,
   metalColor
 }) => {
   const palette = HANDLE_COLORS[handleType] || HANDLE_COLORS.SLIM_HANDLE;
   const barColor = metalColor || palette.primary;
-  const slotH = height / Math.max(1, drawerCount);
+  const count = Math.max(1, drawerCount);
 
-  const dividerYs = Array.from({ length: Math.max(0, drawerCount - 1) }, (_, idx) => {
-    return centerY + height / 2 - slotH * (idx + 1);
-  });
+  const normalizedRatios =
+    Array.isArray(drawerRatios) && drawerRatios.length === count
+      ? (() => {
+          const sum = drawerRatios.reduce((s, r) => s + (Number(r) || 0), 0);
+          return sum > 0
+            ? drawerRatios.map((r) => (Number(r) || 0) / sum)
+            : Array.from({ length: count }, () => 1 / count);
+        })()
+      : Array.from({ length: count }, () => 1 / count);
+
+  const slots = [];
+  let cursorTop = centerY + height / 2;
+  for (let i = 0; i < count; i++) {
+    const slotH = height * normalizedRatios[i];
+    const slotTopY = cursorTop;
+    const slotCenterY = slotTopY - slotH / 2;
+    slots.push({ slotH, slotTopY, slotCenterY });
+    cursorTop -= slotH;
+  }
+
+  const dividerYs = slots.slice(0, -1).map((s) => s.slotTopY - s.slotH);
 
   const handleBandXs = Math.min(width * 0.58, width - 0.08);
   const topLipW = Math.min(0.28, width * 0.48);
 
   return (
-    <group>
+    <group position={position} rotation={rotation}>
       {/* Horizontal Drawer Gap Dividers */}
       {renderDividers &&
         dividerYs.map((dy, idx) => (
@@ -249,9 +270,7 @@ export const DrawerHandles3D = ({
           </mesh>
         ))}
 
-      {Array.from({ length: Math.max(1, drawerCount) }, (_, idx) => {
-        const slotTopY = centerY + height / 2 - slotH * idx;
-        const slotCenterY = slotTopY - slotH / 2;
+      {slots.map(({ slotH, slotTopY, slotCenterY }, idx) => {
 
         if (handleType === 'G_PROFILE') {
           return (
@@ -301,6 +320,81 @@ export const DrawerHandles3D = ({
           />
         );
       })}
+    </group>
+  );
+};
+
+/**
+ * Half-Blocked L-Corner Cabinet with Recessed Blind Panel on one half and Drawers on the other
+ */
+export const CornerHalfBlockedDrawers3D = ({
+  cornerMode = 'BLOCK_LEFT_DRAWERS',
+  handleType = 'SLIM_HANDLE',
+  drawerCount = 3,
+  drawerRatios = null,
+  width,
+  height,
+  depth,
+  wing,
+  armExtWidth,
+  armExtDepth,
+  centerY = 0,
+  metalColor
+}) => {
+  const arm1X = width / 2 - armExtWidth / 2;
+  const arm1Z = -depth / 2 + wing;
+  const arm2X = -width / 2 + wing;
+  const arm2Z = depth / 2 - armExtDepth / 2;
+  const blockLeft = cornerMode !== 'BLOCK_RIGHT_DRAWERS';
+
+  const renderBlindPanel = (pos, rotY, panelW) => (
+    <group position={pos} rotation={[0, rotY, 0]}>
+      {/* Flush dark matte blind-corner filler panel (no doors/handles) */}
+      <mesh position={[0, 0, 0.002]} castShadow receiveShadow>
+        <boxGeometry args={[Math.max(0.05, panelW - 0.012), Math.max(0.1, height - 0.014), 0.006]} />
+        <meshStandardMaterial color="#0f172a" roughness={0.78} metalness={0.12} />
+      </mesh>
+      {/* Subtle architectural blind reveal frame */}
+      <mesh position={[0, 0, 0.006]}>
+        <boxGeometry args={[Math.max(0.04, panelW - 0.045), Math.max(0.08, height - 0.048), 0.003]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.65} metalness={0.18} />
+      </mesh>
+    </group>
+  );
+
+  return (
+    <group>
+      {blockLeft ? (
+        <>
+          {renderBlindPanel([arm2X, centerY, arm2Z], Math.PI / 2, armExtDepth)}
+          <DrawerHandles3D
+            handleType={handleType}
+            drawerCount={drawerCount}
+            drawerRatios={drawerRatios}
+            width={armExtWidth}
+            height={height}
+            doorZ={0}
+            position={[arm1X, centerY, arm1Z]}
+            rotation={[0, 0, 0]}
+            metalColor={metalColor}
+          />
+        </>
+      ) : (
+        <>
+          {renderBlindPanel([arm1X, centerY, arm1Z], 0, armExtWidth)}
+          <DrawerHandles3D
+            handleType={handleType}
+            drawerCount={drawerCount}
+            drawerRatios={drawerRatios}
+            width={armExtDepth}
+            height={height}
+            doorZ={0}
+            position={[arm2X, centerY, arm2Z]}
+            rotation={[0, Math.PI / 2, 0]}
+            metalColor={metalColor}
+          />
+        </>
+      )}
     </group>
   );
 };

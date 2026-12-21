@@ -108,6 +108,7 @@ export const buildStudioTempSessionPayload = ({ project, design, studioState }) 
     includeAppliances: studioState?.includeAppliances ?? true,
     studioAppliances: studioState?.studioAppliances || {},
     applianceOptions: studioState?.applianceOptions || {},
+    applianceOffsets: studioState?.applianceOffsets || {},
     globalHandleOverride: studioState?.globalHandleOverride || 'CUSTOM',
     globalRollingColorOverride: studioState?.globalRollingColorOverride || 'CUSTOM',
     enableGlassShowcase: Boolean(studioState?.enableGlassShowcase),

@@ -221,6 +221,7 @@ export const MeshDrawerCompartment = ({
   carcassColor = '#475569',
   interiorColor = '#f4f4df',
   drawerCount = 0,
+  drawerRatios = null,
   roughness = 0.4
 }) => {
   const t = Math.min(0.018, width * 0.06, depth * 0.06);
@@ -228,8 +229,24 @@ export const MeshDrawerCompartment = ({
   const innerH = Math.max(0.05, height - t * 2);
   const basketCount = drawerCount > 0 ? drawerCount : height >= 1.65 ? 4 : height <= 0.78 ? 2 : 3;
   const gap = 0.025;
-  const basketH = Math.max(0.08, (innerH - gap * (basketCount + 1)) / basketCount);
+  const usableH = Math.max(0.08 * basketCount, innerH - gap * (basketCount + 1));
   const basketD = Math.max(0.08, depth - t - 0.02);
+
+  const normalizedRatios =
+    Array.isArray(drawerRatios) && drawerRatios.length === basketCount
+      ? (() => {
+          const s = drawerRatios.reduce((acc, r) => acc + (Number(r) || 0), 0);
+          return s > 0 ? drawerRatios.map((r) => (Number(r) || 0) / s) : Array.from({ length: basketCount }, () => 1 / basketCount);
+        })()
+      : Array.from({ length: basketCount }, () => 1 / basketCount);
+
+  let cursorY = height / 2 - t - gap;
+  const baskets = normalizedRatios.map((ratio) => {
+    const basketH = Math.max(0.075, usableH * ratio);
+    const yOffset = cursorY - basketH / 2;
+    cursorY -= basketH + gap;
+    return { basketH, yOffset };
+  });
 
   return (
     <group position={position}>
@@ -241,20 +258,17 @@ export const MeshDrawerCompartment = ({
         interiorColor={interiorColor}
         roughness={roughness}
       />
-      {Array.from({ length: basketCount }, (_, idx) => {
-        const yOffset = height / 2 - t - gap * (idx + 1) - basketH * (idx + 0.5);
-        return (
-          <WireBasketFace
-            key={idx}
-            width={innerW}
-            height={basketH}
-            depth={basketD}
-            yOffset={yOffset}
-            wireColor="#d4a373"
-            frameColor="#cbd5e1"
-          />
-        );
-      })}
+      {baskets.map(({ basketH, yOffset }, idx) => (
+        <WireBasketFace
+          key={idx}
+          width={innerW}
+          height={basketH}
+          depth={basketD}
+          yOffset={yOffset}
+          wireColor="#d4a373"
+          frameColor="#cbd5e1"
+        />
+      ))}
     </group>
   );
 };
@@ -270,6 +284,7 @@ export const RollingShutterCompartment = ({
   carcassColor = '#334155',
   rollingColor = 'SILVER',
   hasComboDrawers = false,
+  drawerRatios = null,
   roughness = 0.35
 }) => {
   if (hasComboDrawers && height >= 1.2) {
@@ -278,9 +293,24 @@ export const RollingShutterCompartment = ({
     const lowerH = height * 0.38 - gap / 2;
     const upperY = height / 2 - upperH / 2;
     const lowerY = -height / 2 + lowerH / 2;
-    const drawerH = (lowerH - gap * 2) / 3;
+    const usableLowerH = lowerH - gap * 2;
     const insetW = Math.max(0.12, width * 0.68);
-    const insetH = Math.max(0.04, drawerH * 0.32);
+    const comboRatios =
+      Array.isArray(drawerRatios) && drawerRatios.length === 3
+        ? (() => {
+            const s = drawerRatios.reduce((acc, r) => acc + (Number(r) || 0), 0);
+            return s > 0 ? drawerRatios.map((r) => (Number(r) || 0) / s) : [1 / 3, 1 / 3, 1 / 3];
+          })()
+        : [1 / 3, 1 / 3, 1 / 3];
+
+    let cursorY = lowerH / 2;
+    const comboSlots = comboRatios.map((ratio) => {
+      const drawerH = Math.max(0.08, usableLowerH * ratio);
+      const dy = cursorY - drawerH / 2;
+      const dTopY = dy + drawerH / 2;
+      cursorY -= drawerH + gap;
+      return { drawerH, dy, dTopY };
+    });
 
     return (
       <group position={position}>
@@ -308,9 +338,8 @@ export const RollingShutterCompartment = ({
             <boxGeometry args={[width, lowerH, depth]} />
             <meshStandardMaterial color={carcassColor} roughness={roughness} metalness={0.08} />
           </mesh>
-          {[0, 1, 2].map((idx) => {
-            const dy = lowerH / 2 - drawerH * (idx + 0.5) - gap * idx;
-            const dTopY = dy + drawerH / 2;
+          {comboSlots.map(({ drawerH, dy, dTopY }, idx) => {
+            const insetH = Math.max(0.04, drawerH * 0.32);
             return (
               <group key={idx}>
                 {/* Sleek Champagne/Metallic Top-Edge Drawer Pull Trim */}
@@ -576,6 +605,7 @@ export const SpecialtyCabinetBody = ({
   shelfThicknessMm = 20,
   shelfDepthMm = null,
   drawerCount = 0,
+  drawerRatios = null,
   handleType = 'SLIM_HANDLE',
   rollingColor = 'SILVER',
   hasRollingComboDrawers = false,
@@ -625,6 +655,7 @@ export const SpecialtyCabinetBody = ({
         position={position}
         carcassColor={carcassColor}
         drawerCount={drawerCount}
+        drawerRatios={drawerRatios}
         roughness={roughness}
       />
     );
@@ -659,6 +690,7 @@ export const SpecialtyCabinetBody = ({
         carcassColor={carcassColor}
         rollingColor={rollingColor}
         hasComboDrawers={hasRollingComboDrawers}
+        drawerRatios={drawerRatios}
         roughness={roughness}
       />
     );

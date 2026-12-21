@@ -14,6 +14,12 @@ import {
   isGlassDoorCabinet,
   isMeshDrawerCabinet,
   isRollingShutterCabinet,
+  getCornerLayoutMode,
+  withCornerLayoutMode,
+  getCabinetDrawerCount,
+  getDrawerHeightsConfig,
+  withDrawerHeightsConfig,
+  withDrawerHeightPreset,
   PREDEFINED_CABINETS
 } from './coordinates.js';
 import { autoArrangeExistingCabinets, generateLayoutCabinets } from './layoutTemplates.js';
@@ -392,5 +398,34 @@ const trickyCabinets = [
   }
 });
 console.log('✓ Edge-case identical and undefined ID cabinet non-overlap verified across all layouts');
+
+// 12. Adjustable Drawer Heights & Half-Blocked L-Corner Verification
+let drawerCab = { id: 1201, cabinetType: 'DRAWER_BASE', widthMm: 600, depthMm: 600, heightMm: 860, notes: '' };
+const initDrawerCfg = getDrawerHeightsConfig(drawerCab);
+assert.strictEqual(initDrawerCfg.count, 3);
+assert.strictEqual(initDrawerCfg.bodyHeightMm, 720);
+assert.strictEqual(initDrawerCfg.heightsMm.reduce((s, v) => s + v, 0), 720);
+
+drawerCab = withDrawerHeightsConfig(drawerCab, [140, 240, 240], 0);
+const editedDrawerCfg = getDrawerHeightsConfig(drawerCab);
+assert.strictEqual(editedDrawerCfg.heightsMm[0], 140, 'Edited drawer height 140mm must be preserved');
+assert.strictEqual(editedDrawerCfg.heightsMm.reduce((s, v) => s + v, 0), 720, 'Remaining drawers must redistribute to preserve body height');
+assert.ok(drawerCab.notes.includes('[drawerHeights:'), 'Drawer heights persist via notes tag');
+
+drawerCab = withDrawerHeightPreset(drawerCab, 'CUTLERY_DEEP');
+const presetCfg = getDrawerHeightsConfig(drawerCab);
+assert.ok(presetCfg.heightsMm[2] > presetCfg.heightsMm[0], 'Cutlery+Deep preset gives larger bottom pot drawer');
+assert.strictEqual(presetCfg.heightsMm.reduce((s, v) => s + v, 0), 720);
+
+let halfBlockedCornerCab = { id: 1202, cabinetType: 'CORNER', widthMm: 900, depthMm: 900, heightMm: 860, notes: '' };
+assert.strictEqual(getCornerLayoutMode(halfBlockedCornerCab), 'BLOCK_LEFT_DRAWERS', 'L-Corner base defaults to half-blocked left + drawers right');
+assert.strictEqual(getCabinetDrawerCount(halfBlockedCornerCab), 3, 'Half-blocked L-Corner exposes 3 adjustable drawers');
+halfBlockedCornerCab = withCornerLayoutMode(halfBlockedCornerCab, 'BLOCK_RIGHT_DRAWERS');
+assert.strictEqual(getCornerLayoutMode(halfBlockedCornerCab), 'BLOCK_RIGHT_DRAWERS');
+assert.strictEqual(getCabinetDrawerCount(halfBlockedCornerCab), 3);
+halfBlockedCornerCab = withCornerLayoutMode(halfBlockedCornerCab, 'DOORS');
+assert.strictEqual(getCornerLayoutMode(halfBlockedCornerCab), 'DOORS');
+assert.strictEqual(getCabinetDrawerCount(halfBlockedCornerCab), 0);
+console.log('✓ Adjustable drawer heights & half-blocked L-Corner drawer mode verified');
 
 console.log('\nALL 2D AND 3D COORDINATE TESTS PASSED SUCCESSFULLY!');

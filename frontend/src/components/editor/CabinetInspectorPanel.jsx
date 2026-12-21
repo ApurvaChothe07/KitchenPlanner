@@ -22,7 +22,13 @@ import {
   getTallApplianceType,
   withTallApplianceType,
   getRollingShutterColor,
-  withRollingShutterColor
+  withRollingShutterColor,
+  CORNER_LAYOUT_MODES,
+  getCornerLayoutMode,
+  withCornerLayoutMode,
+  getDrawerHeightsConfig,
+  withDrawerHeightsConfig,
+  withDrawerHeightPreset
 } from '../../utils/coordinates';
 
 export const CabinetInspectorPanel = ({
@@ -481,6 +487,119 @@ export const CabinetInspectorPanel = ({
                   </div>
                 );
               })()}
+
+            {/* Adjustable Drawer Heights (mm) */}
+            {(() => {
+              const drawerCfg = getDrawerHeightsConfig(cabinet);
+              if (drawerCfg.count <= 0) return null;
+              const minSlot = Math.min(80, Math.floor(drawerCfg.bodyHeightMm / drawerCfg.count));
+              const maxSlot = drawerCfg.bodyHeightMm - minSlot * (drawerCfg.count - 1);
+              return (
+                <div className="bg-slate-800/50 border border-slate-700/80 rounded-lg p-2.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-300">
+                      Drawer Heights (mm)
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-400">
+                      Total {drawerCfg.bodyHeightMm}mm
+                    </span>
+                  </div>
+
+                  {drawerCfg.count >= 2 && (
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onUpdateCabinet(withDrawerHeightPreset(cabinet, 'EQUAL'))}
+                        className="px-1.5 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-[10px] text-slate-300"
+                      >
+                        Equal Heights
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onUpdateCabinet(withDrawerHeightPreset(cabinet, 'CUTLERY_DEEP'))}
+                        className="px-1.5 py-1 rounded border border-slate-700 bg-slate-900 hover:bg-slate-800 text-[10px] text-slate-300"
+                      >
+                        Cutlery + Deep Pots
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    {drawerCfg.heightsMm.map((hVal, idx) => (
+                      <div key={idx} className="space-y-0.5">
+                        <div className="flex items-center justify-between text-[10px] text-slate-300">
+                          <span>
+                            Drawer {idx + 1} {idx === 0 ? '(Top)' : idx === drawerCfg.count - 1 ? '(Bottom)' : ''}
+                          </span>
+                          <div className="flex items-center space-x-1">
+                            <input
+                              type="number"
+                              min={minSlot}
+                              max={maxSlot}
+                              step={5}
+                              disabled={drawerCfg.count === 1}
+                              value={hVal}
+                              onChange={(e) => {
+                                const next = [...drawerCfg.heightsMm];
+                                next[idx] = Number(e.target.value) || minSlot;
+                                onUpdateCabinet(withDrawerHeightsConfig(cabinet, next, idx));
+                              }}
+                              aria-label={`Drawer ${idx + 1} height in mm`}
+                              className="w-14 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-right font-mono text-[10px] text-slate-100 disabled:opacity-60"
+                            />
+                            <span className="text-[9px] text-slate-500">mm</span>
+                          </div>
+                        </div>
+                        {drawerCfg.count > 1 && (
+                          <input
+                            type="range"
+                            min={minSlot}
+                            max={maxSlot}
+                            step={5}
+                            value={hVal}
+                            onChange={(e) => {
+                              const next = [...drawerCfg.heightsMm];
+                              next[idx] = Number(e.target.value);
+                              onUpdateCabinet(withDrawerHeightsConfig(cabinet, next, idx));
+                            }}
+                            className="w-full accent-amber-500 h-1"
+                          />
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* L-Corner Half-Blocked & Drawer Configuration */}
+            {cabinet.cabinetType === 'CORNER' && (
+              <div className="bg-slate-800/50 border border-slate-700/80 rounded-lg p-2.5 space-y-1.5">
+                <span className="block text-[10px] font-semibold uppercase tracking-wide text-indigo-300">
+                  L-Corner Layout (Half Blocked + Drawers)
+                </span>
+                <div className="space-y-1">
+                  {CORNER_LAYOUT_MODES.map((m) => {
+                    const active = getCornerLayoutMode(cabinet) === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        title={m.desc}
+                        onClick={() => onUpdateCabinet(withCornerLayoutMode(cabinet, m.id))}
+                        className={`w-full text-left px-2 py-1.5 rounded border text-[10px] font-medium transition ${
+                          active
+                            ? 'bg-indigo-500/20 border-indigo-400 text-indigo-200'
+                            : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Handle Style Selector (G-Profile, Top-Edge, Slim Handle) */}
             {!isOpenShelfCabinet(cabinet) &&

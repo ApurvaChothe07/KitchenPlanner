@@ -16,10 +16,12 @@ import { to3DCoordinates, getCornerWingDepthMm,
   getCabinetChimneyStyle,
   getTallApplianceType,
   getRollingShutterColor,
-  isRollingComboCabinet
+  isRollingComboCabinet,
+  getCornerLayoutMode,
+  getDrawerHeightsConfig
 } from '../../utils/coordinates';
 import { SpecialtyCabinetBody } from '../canvas3d/SpecialCabinetCompartment';
-import { DoorHandles3D, DrawerHandles3D, CornerHandles3D } from '../canvas3d/CabinetHandles3D';
+import { DoorHandles3D, DrawerHandles3D, CornerHandles3D, CornerHalfBlockedDrawers3D } from '../canvas3d/CabinetHandles3D';
 import {
   StoveAppliance,
   ChimneyAppliance,
@@ -27,7 +29,9 @@ import {
   BuiltInTallOvenModule,
   BuiltInTallMultiApplianceModule,
   BuiltInUnderCounterOvenModule,
-  DishwasherAppliance
+  DishwasherAppliance,
+  DEFAULT_APPLIANCE_OFFSETS,
+  getApplianceOffsetMeters
 } from './StudioAppliances';
 import { getTerrazzoTexture, getMarbleTexture, getGraniteTexture } from '../../utils/realisticTextures';
 
@@ -45,11 +49,13 @@ export const RealisticCabinet3D = ({
   isUnderCounterOvenAssigned = false,
   isFridgeEnabled = true,
   isChimneyEnabled = true,
+  applianceOffsets = DEFAULT_APPLIANCE_OFFSETS,
   globalHandleOverride = 'CUSTOM',
   globalRollingColorOverride = 'CUSTOM',
   enableGlassShowcase = false,
   isSelected = false,
-  onSelectCabinet
+  onSelectCabinet,
+  onSelectAppliance
 }) => {
   const { position, dimensions, rotationY } = to3DCoordinates(
     cabinet,
@@ -175,14 +181,28 @@ export const RealisticCabinet3D = ({
       ? 'ROLLING_SHUTTER'
       : null
     : null;
-  const drawerCount =
-    cabinet.cabinetType === 'ONE_DRAWER_BASE'
-      ? 1
-      : cabinet.cabinetType === 'TWO_DRAWER_BASE'
-      ? 2
-      : cabinet.cabinetType === 'DRAWER_BASE'
-      ? 3
-      : 0;
+  const worldOffsetToLocal = (id) => {
+    const { xM, yM, zM, rotRad } = getApplianceOffsetMeters(applianceOffsets, id);
+    const cos = Math.cos(rotationY || 0);
+    const sin = Math.sin(rotationY || 0);
+    return {
+      lx: xM * cos - zM * sin,
+      ly: yM,
+      lz: xM * sin + zM * cos,
+      rotRad
+    };
+  };
+
+  const stoveOff = worldOffsetToLocal('stove');
+  const dishOff = worldOffsetToLocal('dishwasher');
+  const chimneyOff = worldOffsetToLocal('chimney');
+  const fridgeOff = worldOffsetToLocal('fridge');
+
+  // Interactive selection or appliance render helpers
+  const drawerCfg = getDrawerHeightsConfig(cabinet);
+  const drawerCount = drawerCfg.count;
+  const drawerRatios = drawerCfg.ratios;
+  const cornerMode = getCornerLayoutMode(cabinet);
 
   return (
     <group
@@ -229,13 +249,22 @@ export const RealisticCabinet3D = ({
       {isBase && (
         <group>
           {isDishwasherAssigned && includeAppliances && !specialtyVariant ? (
-            <DishwasherAppliance
-              width={widthM}
-              height={heightM}
-              depth={depthM}
-              standalone={true}
-              countertopColor={countertopColor}
-            />
+            <group
+              position={[dishOff.lx, dishOff.ly, dishOff.lz]}
+              rotation={[0, dishOff.rotRad, 0]}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectAppliance && onSelectAppliance('dishwasher');
+              }}
+            >
+              <DishwasherAppliance
+                width={widthM}
+                height={heightM}
+                depth={depthM}
+                standalone={true}
+                countertopColor={countertopColor}
+              />
+            </group>
           ) : (
             <>
               {/* A. Plinth / Toe-kick Recess */}
@@ -268,6 +297,7 @@ export const RealisticCabinet3D = ({
                   shelfThicknessMm={shelfCfg.shelfThicknessMm}
                   shelfDepthMm={shelfCfg.shelfDepthMm}
                   drawerCount={drawerCount}
+                  drawerRatios={drawerRatios}
                   handleType={handleType}
                   rollingColor={rollingColor}
                   realistic={true}
@@ -298,6 +328,7 @@ export const RealisticCabinet3D = ({
                       <DrawerHandles3D
                         handleType={handleType}
                         drawerCount={drawerCount}
+                        drawerRatios={drawerRatios}
                         width={widthM}
                         height={heightM - plinthHeight - countertopThickness}
                         doorZ={depthM / 2}
@@ -366,11 +397,19 @@ export const RealisticCabinet3D = ({
 
           {/* G. STOVE / HOB UNIT: 4-Burner Glass Gas Stove */}
           {isStoveAssigned && includeAppliances && (
-            <StoveAppliance
-              width={Math.min(0.76, widthM * 0.84)}
-              depth={Math.min(0.48, depthM * 0.78)}
-              position={[0, heightM / 2 + 0.002, 0]}
-            />
+            <group
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectAppliance && onSelectAppliance('stove');
+              }}
+            >
+              <StoveAppliance
+                width={Math.min(0.76, widthM * 0.84)}
+                depth={Math.min(0.48, depthM * 0.78)}
+                position={[stoveOff.lx, heightM / 2 + 0.002 + stoveOff.ly, stoveOff.lz]}
+                rotationY={stoveOff.rotRad}
+              />
+            </group>
           )}
         </group>
       )}
@@ -381,14 +420,22 @@ export const RealisticCabinet3D = ({
       {isWall && (
         <group castShadow receiveShadow>
           {isChimneyWall ? (
-            <ChimneyAppliance
-              width={widthM}
-              depth={depthM}
-              roomHeightM={roomHeightMm / 1000 - ((cabinet.posZ || 1550) / 1000 + heightM / 2)}
-              mountBaseY={-heightM / 2}
-              chimneyStyle={getCabinetChimneyStyle(cabinet)}
-              position={[0, 0, 0]}
-            />
+            <group
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectAppliance && onSelectAppliance('chimney');
+              }}
+            >
+              <ChimneyAppliance
+                width={widthM}
+                depth={depthM}
+                roomHeightM={roomHeightMm / 1000 - ((cabinet.posZ || 1550) / 1000 + heightM / 2)}
+                mountBaseY={-heightM / 2 + chimneyOff.ly}
+                chimneyStyle={getCabinetChimneyStyle(cabinet)}
+                position={[chimneyOff.lx, 0, chimneyOff.lz]}
+                rotationY={chimneyOff.rotRad}
+              />
+            </group>
           ) : specialtyVariant ? (
             <SpecialtyCabinetBody
               variant={specialtyVariant}
@@ -458,7 +505,16 @@ export const RealisticCabinet3D = ({
         <group castShadow receiveShadow>
           {isRefrigerator ? (
             /* DOUBLE-DOOR FRENCH REFRIGERATOR (Only when Tall Appliance = FRIDGE) */
-            <FridgeAppliance width={widthM} height={heightM} depth={depthM} />
+            <group
+              position={[fridgeOff.lx, fridgeOff.ly, fridgeOff.lz]}
+              rotation={[0, fridgeOff.rotRad, 0]}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectAppliance && onSelectAppliance('fridge');
+              }}
+            >
+              <FridgeAppliance width={widthM} height={heightM} depth={depthM} />
+            </group>
           ) : specialtyVariant ? (
             /* SPECIALTY TALL SHOWCASE (Open Shelf / Transparent Glass / Pull-Out Mesh Drawers / Rolling Shutter) */
             <group>
@@ -480,6 +536,8 @@ export const RealisticCabinet3D = ({
                 handleType={handleType}
                 rollingColor={rollingColor}
                 hasRollingComboDrawers={hasRollingCombo}
+                drawerCount={drawerCount}
+                drawerRatios={drawerRatios}
                 isTall={true}
                 verticalLed={true}
                 enablePointLight={true}
@@ -601,16 +659,32 @@ export const RealisticCabinet3D = ({
                 <meshPhysicalMaterial color={shutterColor} roughness={physicalProps.roughness} metalness={physicalProps.metalness} clearcoat={physicalProps.clearcoat} clearcoatRoughness={physicalProps.clearcoatRoughness} />
               </mesh>
 
-              <CornerHandles3D
-                handleType={handleType}
-                width={widthM}
-                height={heightM - plinthHeight - countertopThickness}
-                depth={depthM}
-                wing={wingM}
-                armExtWidth={armExtWidthM}
-                armExtDepth={armExtDepthM}
-                centerY={plinthHeight / 2 - countertopThickness / 2}
-              />
+              {cornerMode !== 'DOORS' ? (
+                <CornerHalfBlockedDrawers3D
+                  cornerMode={cornerMode}
+                  handleType={handleType}
+                  drawerCount={drawerCount || 3}
+                  drawerRatios={drawerRatios}
+                  width={widthM}
+                  height={heightM - plinthHeight - countertopThickness}
+                  depth={depthM}
+                  wing={wingM}
+                  armExtWidth={armExtWidthM}
+                  armExtDepth={armExtDepthM}
+                  centerY={plinthHeight / 2 - countertopThickness / 2}
+                />
+              ) : (
+                <CornerHandles3D
+                  handleType={handleType}
+                  width={widthM}
+                  height={heightM - plinthHeight - countertopThickness}
+                  depth={depthM}
+                  wing={wingM}
+                  armExtWidth={armExtWidthM}
+                  armExtDepth={armExtDepthM}
+                  centerY={plinthHeight / 2 - countertopThickness / 2}
+                />
+              )}
             </>
           )}
 

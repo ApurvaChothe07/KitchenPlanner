@@ -325,6 +325,163 @@ export const withTallApplianceType = (cabinet, tallApplianceType) => {
   };
 };
 
+export const CORNER_LAYOUT_MODES = [
+  { id: 'BLOCK_LEFT_DRAWERS', label: 'Half Blocked · Right Drawers', desc: 'Blind blocked left half with adjustable drawers in right half' },
+  { id: 'BLOCK_RIGHT_DRAWERS', label: 'Half Blocked · Left Drawers', desc: 'Blind blocked right half with adjustable drawers in left half' },
+  { id: 'DOORS', label: 'Classic Corner Doors', desc: 'Traditional dual hinged L-corner shutters' }
+];
+
+export const getCornerLayoutMode = (cabinet) => {
+  if (!cabinet || !isCornerCabinetType(cabinet.cabinetType)) return 'DOORS';
+  const raw = (cabinet.cornerMode || readNoteTag(cabinet.notes, 'cornerMode') || '').toUpperCase();
+  if (['BLOCK_LEFT_DRAWERS', 'BLOCK_RIGHT_DRAWERS', 'DOORS'].includes(raw)) {
+    return raw;
+  }
+  const n = (cabinet.notes || '').toLowerCase();
+  if (n.includes('carousel') || n.includes('bi-fold doors')) return 'BLOCK_LEFT_DRAWERS';
+  return cabinet.cabinetType === 'CORNER' ? 'BLOCK_LEFT_DRAWERS' : 'DOORS';
+};
+
+export const withCornerLayoutMode = (cabinet, cornerMode) => {
+  const valid = ['BLOCK_LEFT_DRAWERS', 'BLOCK_RIGHT_DRAWERS', 'DOORS'].includes(cornerMode)
+    ? cornerMode
+    : 'BLOCK_LEFT_DRAWERS';
+  return {
+    ...cabinet,
+    cornerMode: valid,
+    notes: replaceNoteTag(cabinet.notes, 'cornerMode', valid)
+  };
+};
+
+export const getCabinetDrawerCount = (cabinet) => {
+  if (!cabinet) return 0;
+  const type = cabinet.cabinetType;
+  if (isRollingComboCabinet(cabinet)) return 3;
+  if (isMeshDrawerCabinet(cabinet)) {
+    if (type === 'ONE_DRAWER_BASE') return 1;
+    if (type === 'TWO_DRAWER_BASE') return 2;
+    const h = cabinet.heightMm || 860;
+    return h >= 1650 ? 4 : h <= 780 ? 2 : 3;
+  }
+  if (type === 'ONE_DRAWER_BASE') return 1;
+  if (type === 'TWO_DRAWER_BASE' || type === 'HOB_BASE') return 2;
+  if (type === 'DRAWER_BASE') return 3;
+  if (type === 'CORNER' && getCornerLayoutMode(cabinet) !== 'DOORS' && !isOpenShelfCabinet(cabinet) && !isGlassDoorCabinet(cabinet) && !isRollingShutterCabinet(cabinet)) {
+    return 3;
+  }
+  return 0;
+};
+
+const getDrawerStackBodyHeightMm = (cabinet) => {
+  const h = cabinet?.heightMm || 860;
+  if (isRollingComboCabinet(cabinet)) {
+    return Math.max(240, Math.round((h - 100) * 0.38));
+  }
+  if (isBaseCabinetType(cabinet?.cabinetType) || cabinet?.cabinetType === 'CORNER') {
+    return Math.max(180, h - 140);
+  }
+  return Math.max(180, h - 40);
+};
+
+const normalizeDrawerHeights = (rawValues, bodyHeightMm, count) => {
+  if (count <= 0) return [];
+  const minSlot = Math.min(80, Math.floor(bodyHeightMm / count));
+  let parsed = Array.isArray(rawValues) && rawValues.length === count
+    ? rawValues.map((v) => Math.max(minSlot, Number(v) || Math.round(bodyHeightMm / count)))
+    : Array.from({ length: count }, () => Math.round(bodyHeightMm / count));
+
+  const rawSum = parsed.reduce((s, v) => s + v, 0) || bodyHeightMm;
+  const scaled = parsed.map((v) => Math.max(minSlot, Math.round((v / rawSum) * bodyHeightMm)));
+  const diff = bodyHeightMm - scaled.reduce((s, v) => s + v, 0);
+  scaled[scaled.length - 1] = Math.max(minSlot, scaled[scaled.length - 1] + diff);
+  return scaled;
+};
+
+export const getDrawerHeightsConfig = (cabinet) => {
+  const count = getCabinetDrawerCount(cabinet);
+  const bodyHeightMm = getDrawerStackBodyHeightMm(cabinet);
+  if (count <= 0) {
+    return { count: 0, bodyHeightMm, heightsMm: [], ratios: [] };
+  }
+  let rawList = cabinet?.drawerHeightsMm;
+  if (!Array.isArray(rawList) || rawList.length !== count) {
+    const tag = readNoteTag(cabinet?.notes, 'drawerHeights');
+    if (tag) {
+      rawList = tag.split(',').map((s) => parseInt(s.trim(), 10));
+    }
+  }
+  const heightsMm = normalizeDrawerHeights(rawList, bodyHeightMm, count);
+  const total = heightsMm.reduce((s, v) => s + v, 0) || bodyHeightMm;
+  return {
+    count,
+    bodyHeightMm,
+    heightsMm,
+    ratios: heightsMm.map((h) => h / total)
+  };
+};
+
+export const withDrawerHeightsConfig = (cabinet, nextHeightsMm, changedIndex = null) => {
+  const cfg = getDrawerHeightsConfig(cabinet);
+  if (cfg.count <= 0) return cabinet;
+  const { count, bodyHeightMm } = cfg;
+  const minSlot = Math.min(80, Math.floor(bodyHeightMm / count));
+
+  let adjusted = [...cfg.heightsMm];
+  if (
+    changedIndex !== null &&
+    changedIndex >= 0 &&
+    changedIndex < count &&
+    count > 1
+  ) {
+    const maxForOne = bodyHeightMm - minSlot * (count - 1);
+    const targetVal = Math.max(minSlot, Math.min(maxForOne, Math.round(Number(nextHeightsMm[changedIndex]) || minSlot)));
+    adjusted[changedIndex] = targetVal;
+    const remainingTarget = bodyHeightMm - targetVal;
+    const otherIndices = adjusted.map((_, idx) => idx).filter((idx) => idx !== changedIndex);
+    const otherSum = otherIndices.reduce((s, idx) => s + cfg.heightsMm[idx], 0) || 1;
+    let allocated = 0;
+    otherIndices.forEach((idx, pos) => {
+      if (pos === otherIndices.length - 1) {
+        adjusted[idx] = Math.max(minSlot, remainingTarget - allocated);
+      } else {
+        const share = Math.max(minSlot, Math.round((cfg.heightsMm[idx] / otherSum) * remainingTarget));
+        adjusted[idx] = share;
+        allocated += share;
+      }
+    });
+  } else {
+    adjusted = normalizeDrawerHeights(nextHeightsMm, bodyHeightMm, count);
+  }
+
+  return {
+    ...cabinet,
+    drawerHeightsMm: adjusted,
+    notes: replaceNoteTag(cabinet.notes, 'drawerHeights', adjusted.join(','))
+  };
+};
+
+export const withDrawerHeightPreset = (cabinet, presetId) => {
+  const cfg = getDrawerHeightsConfig(cabinet);
+  if (cfg.count <= 0) return cabinet;
+  const { count, bodyHeightMm } = cfg;
+  if (presetId === 'CUTLERY_DEEP' && count >= 2) {
+    if (count === 2) {
+      const topH = Math.max(120, Math.round(bodyHeightMm * 0.34));
+      return withDrawerHeightsConfig(cabinet, [topH, bodyHeightMm - topH]);
+    }
+    const topH = Math.max(110, Math.round(bodyHeightMm * 0.22));
+    const midH = Math.max(140, Math.round(bodyHeightMm * 0.33));
+    const restCount = count - 2;
+    const rem = bodyHeightMm - topH - midH;
+    const rest = Array.from({ length: restCount }, (_, i) =>
+      i === restCount - 1 ? rem - Math.floor(rem / restCount) * (restCount - 1) : Math.floor(rem / restCount)
+    );
+    return withDrawerHeightsConfig(cabinet, [topH, midH, ...rest]);
+  }
+  const equal = Array.from({ length: count }, () => Math.round(bodyHeightMm / count));
+  return withDrawerHeightsConfig(cabinet, equal);
+};
+
 export const getCornerWingDepthMm = (cabinet) => {
   const minDim = Math.min(cabinet.widthMm || 900, cabinet.depthMm || 900);
   if (cabinet.cabinetType === 'WALL_CORNER') {
@@ -777,7 +934,7 @@ export const PREDEFINED_CABINETS = [
       },
       {
         cabinetType: 'CORNER',
-        name: 'L-Corner Carousel Base',
+        name: 'L-Corner Half-Blocked Drawers',
         widthMm: 900,
         depthMm: 900,
         heightMm: 860,
@@ -785,11 +942,11 @@ export const PREDEFINED_CABINETS = [
         carcassMaterial: 'BWR_PLYWOOD',
         shutterMaterial: 'ACRYLIC',
         finishColor: '#475569',
-        notes: '90° L-shaped corner base cabinet with 360° carousel swing trays'
+        notes: 'Half-blocked blind L-corner base cabinet with 3 adjustable drawers [cornerMode:BLOCK_LEFT_DRAWERS]'
       },
       {
         cabinetType: 'CORNER',
-        name: 'L-Corner Magic Pull-Out',
+        name: 'L-Corner Wide Blind & Drawers',
         widthMm: 1000,
         depthMm: 1000,
         heightMm: 860,
@@ -797,7 +954,7 @@ export const PREDEFINED_CABINETS = [
         carcassMaterial: 'BWR_PLYWOOD',
         shutterMaterial: 'ACRYLIC',
         finishColor: '#334155',
-        notes: 'Wide 90° L-shaped corner cabinet with dual magic-corner pull-out baskets'
+        notes: 'Wide half-blocked blind L-corner cabinet with pull-out drawers [cornerMode:BLOCK_LEFT_DRAWERS]'
       }
     ]
   },

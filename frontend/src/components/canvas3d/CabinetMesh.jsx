@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { TransformControls } from '@react-three/drei';
 import { SpecialtyCabinetBody } from './SpecialCabinetCompartment';
-import { DoorHandles3D, DrawerHandles3D, CornerHandles3D } from './CabinetHandles3D';
+import { DoorHandles3D, DrawerHandles3D, CornerHandles3D, CornerHalfBlockedDrawers3D } from './CabinetHandles3D';
 import {
   ChimneyAppliance,
   FridgeAppliance,
@@ -30,7 +30,9 @@ import {
   getCabinetChimneyStyle,
   getTallApplianceType,
   getRollingShutterColor,
-  isRollingComboCabinet
+  isRollingComboCabinet,
+  getCornerLayoutMode,
+  getDrawerHeightsConfig
 } from '../../utils/coordinates';
 
 export const CabinetMesh = ({
@@ -92,14 +94,10 @@ export const CabinetMesh = ({
     : isRollingShutter
     ? 'ROLLING_SHUTTER'
     : null;
-  const drawerCount =
-    cabinet.cabinetType === 'ONE_DRAWER_BASE'
-      ? 1
-      : cabinet.cabinetType === 'TWO_DRAWER_BASE'
-      ? 2
-      : cabinet.cabinetType === 'DRAWER_BASE'
-      ? 3
-      : 0;
+  const drawerCfg = getDrawerHeightsConfig(cabinet);
+  const drawerCount = drawerCfg.count;
+  const drawerRatios = drawerCfg.ratios;
+  const cornerMode = getCornerLayoutMode(cabinet);
   const wingM = (isBaseCorner || isWallCorner) ? getCornerWingDepthMm(cabinet) / 1000 : depthM;
   const armExtDepthM = Math.max(0.05, depthM - wingM);
   const armExtWidthM = Math.max(0.05, widthM - wingM);
@@ -284,6 +282,7 @@ export const CabinetMesh = ({
                 shelfThicknessMm={shelfCfg.shelfThicknessMm}
                 shelfDepthMm={shelfCfg.shelfDepthMm}
                 drawerCount={drawerCount}
+                drawerRatios={drawerRatios}
                 handleType={handleType}
                 rollingColor={rollingColor}
               />
@@ -364,6 +363,7 @@ export const CabinetMesh = ({
                 <DrawerHandles3D
                   handleType={handleType}
                   drawerCount={drawerCount}
+                  drawerRatios={drawerRatios}
                   width={widthM}
                   height={heightM - plinthHeight - countertopThickness}
                   doorZ={depthM / 2}
@@ -478,6 +478,8 @@ export const CabinetMesh = ({
                     handleType={handleType}
                     rollingColor={rollingColor}
                     hasRollingComboDrawers={hasRollingCombo}
+                    drawerCount={drawerCount}
+                    drawerRatios={drawerRatios}
                     isTall={true}
                     verticalLed={true}
                   />
@@ -561,19 +563,34 @@ export const CabinetMesh = ({
               <meshStandardMaterial color={countertopColor} roughness={0.3} metalness={0.2} />
             </mesh>
 
-            {/* Inner Corner Door Handles (Facing Kitchen Interior) */}
-            {!specialtyVariant && (
-              <CornerHandles3D
-                handleType={handleType}
-                width={widthM}
-                height={heightM - plinthHeight - countertopThickness}
-                depth={depthM}
-                wing={wingM}
-                armExtWidth={armExtWidthM}
-                armExtDepth={armExtDepthM}
-                centerY={plinthHeight / 2 - countertopThickness / 2}
-              />
-            )}
+            {/* Inner Corner Half-Blocked + Drawers OR Classic Corner Door Handles */}
+            {!specialtyVariant &&
+              (cornerMode !== 'DOORS' ? (
+                <CornerHalfBlockedDrawers3D
+                  cornerMode={cornerMode}
+                  handleType={handleType}
+                  drawerCount={drawerCount || 3}
+                  drawerRatios={drawerRatios}
+                  width={widthM}
+                  height={heightM - plinthHeight - countertopThickness}
+                  depth={depthM}
+                  wing={wingM}
+                  armExtWidth={armExtWidthM}
+                  armExtDepth={armExtDepthM}
+                  centerY={plinthHeight / 2 - countertopThickness / 2}
+                />
+              ) : (
+                <CornerHandles3D
+                  handleType={handleType}
+                  width={widthM}
+                  height={heightM - plinthHeight - countertopThickness}
+                  depth={depthM}
+                  wing={wingM}
+                  armExtWidth={armExtWidthM}
+                  armExtDepth={armExtDepthM}
+                  centerY={plinthHeight / 2 - countertopThickness / 2}
+                />
+              ))}
           </group>
         )}
 

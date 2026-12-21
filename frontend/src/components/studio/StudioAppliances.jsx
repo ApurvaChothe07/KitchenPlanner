@@ -7,6 +7,8 @@ import {
   OVEN_PLACEMENT_OPTIONS,
   AIR_FRYER_PLACEMENT_OPTIONS,
   DEFAULT_APPLIANCE_OPTIONS,
+  DEFAULT_APPLIANCE_OFFSETS,
+  getApplianceOffsetMeters,
   computeStudioApplianceLayout
 } from '../../utils/studioAppliancesLayout';
 
@@ -17,6 +19,8 @@ export {
   OVEN_PLACEMENT_OPTIONS,
   AIR_FRYER_PLACEMENT_OPTIONS,
   DEFAULT_APPLIANCE_OPTIONS,
+  DEFAULT_APPLIANCE_OFFSETS,
+  getApplianceOffsetMeters,
   computeStudioApplianceLayout
 };
 

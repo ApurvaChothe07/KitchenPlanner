@@ -25,13 +25,15 @@ import {
   CHIMNEY_STYLES,
   OVEN_PLACEMENT_OPTIONS,
   AIR_FRYER_PLACEMENT_OPTIONS,
-  DEFAULT_APPLIANCE_OPTIONS
+  DEFAULT_APPLIANCE_OPTIONS,
+  DEFAULT_APPLIANCE_OFFSETS
 } from './StudioAppliances';
 import {
   CABINET_COLOR_PALETTE,
   CABINET_HANDLE_TYPES,
   TALL_APPLIANCE_TYPES,
   ROLLING_SHUTTER_COLORS,
+  CORNER_LAYOUT_MODES,
   isLightColor,
   isBaseCabinetType,
   isWallElevatedType,
@@ -49,7 +51,12 @@ import {
   getTallApplianceType,
   withTallApplianceType,
   getRollingShutterColor,
-  withRollingShutterColor
+  withRollingShutterColor,
+  getCornerLayoutMode,
+  withCornerLayoutMode,
+  getDrawerHeightsConfig,
+  withDrawerHeightsConfig,
+  withDrawerHeightPreset
 } from '../../utils/coordinates';
 import {
   buildStudioTempSessionPayload,
@@ -97,9 +104,29 @@ export const RealisticVisualizer = ({
   const [includeAppliances, setIncludeAppliances] = useState(true);
   const [studioAppliances, setStudioAppliances] = useState(DEFAULT_STUDIO_APPLIANCES);
   const [applianceOptions, setApplianceOptions] = useState(DEFAULT_APPLIANCE_OPTIONS);
+  const [applianceOffsets, setApplianceOffsets] = useState(DEFAULT_APPLIANCE_OFFSETS);
+  const [selectedApplianceId, setSelectedApplianceId] = useState('stove');
   const [globalHandleOverride, setGlobalHandleOverride] = useState('CUSTOM');
   const [globalRollingColorOverride, setGlobalRollingColorOverride] = useState('CUSTOM');
   const [enableGlassShowcase, setEnableGlassShowcase] = useState(false);
+
+  const updateApplianceOffset = (applianceId, axis, rawValue) => {
+    const val = Number(rawValue) || 0;
+    setApplianceOffsets((prev) => ({
+      ...prev,
+      [applianceId]: {
+        ...(prev[applianceId] || { xMm: 0, yMm: 0, zMm: 0, rotDeg: 0 }),
+        [axis]: val
+      }
+    }));
+  };
+
+  const resetApplianceOffset = (applianceId) => {
+    setApplianceOffsets((prev) => ({
+      ...prev,
+      [applianceId]: { xMm: 0, yMm: 0, zMm: 0, rotDeg: 0 }
+    }));
+  };
 
   const toggleStudioAppliance = (applianceId) => {
     setStudioAppliances((prev) => ({
@@ -236,6 +263,7 @@ export const RealisticVisualizer = ({
         includeAppliances,
         studioAppliances,
         applianceOptions,
+        applianceOffsets,
         globalHandleOverride,
         globalRollingColorOverride,
         enableGlassShowcase,
@@ -273,6 +301,9 @@ export const RealisticVisualizer = ({
         }
         if (studioSettings.applianceOptions) {
           setApplianceOptions({ ...DEFAULT_APPLIANCE_OPTIONS, ...studioSettings.applianceOptions });
+        }
+        if (studioSettings.applianceOffsets) {
+          setApplianceOffsets({ ...DEFAULT_APPLIANCE_OFFSETS, ...studioSettings.applianceOffsets });
         }
         if (studioSettings.globalHandleOverride) setGlobalHandleOverride(studioSettings.globalHandleOverride);
         if (studioSettings.globalRollingColorOverride) {
@@ -1016,6 +1047,111 @@ export const RealisticVisualizer = ({
                       </div>
                     )}
 
+                    {selectedCabinet.cabinetType === 'CORNER' && (
+                      <div className="space-y-1">
+                        <span className="block text-[9px] text-indigo-300 font-semibold">
+                          L-Corner Layout (Half Blocked + Drawers)
+                        </span>
+                        <div className="space-y-1">
+                          {CORNER_LAYOUT_MODES.map((m) => {
+                            const active = getCornerLayoutMode(selectedCabinet) === m.id;
+                            return (
+                              <button
+                                key={m.id}
+                                type="button"
+                                onClick={() =>
+                                  onUpdateCabinet(withCornerLayoutMode(selectedCabinet, m.id))
+                                }
+                                className={`w-full text-left px-1.5 py-1 rounded border text-[9px] font-medium ${
+                                  active
+                                    ? 'bg-indigo-500/20 border-indigo-400 text-indigo-200'
+                                    : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-slate-200'
+                                }`}
+                              >
+                                {m.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {(() => {
+                      const drawerCfg = getDrawerHeightsConfig(selectedCabinet);
+                      if (drawerCfg.count <= 0) return null;
+                      const minSlot = Math.min(80, Math.floor(drawerCfg.bodyHeightMm / drawerCfg.count));
+                      const maxSlot = drawerCfg.bodyHeightMm - minSlot * (drawerCfg.count - 1);
+                      return (
+                        <div className="space-y-1.5 pt-1 border-t border-slate-700/60">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[9px] text-amber-300 font-semibold">
+                              Drawer Heights ({drawerCfg.bodyHeightMm}mm)
+                            </span>
+                            {drawerCfg.count >= 2 && (
+                              <div className="flex gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onUpdateCabinet(withDrawerHeightPreset(selectedCabinet, 'EQUAL'))
+                                  }
+                                  className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-[8px] text-slate-300"
+                                >
+                                  Equal
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onUpdateCabinet(
+                                      withDrawerHeightPreset(selectedCabinet, 'CUTLERY_DEEP')
+                                    )
+                                  }
+                                  className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-[8px] text-slate-300"
+                                >
+                                  Cutlery+Deep
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                          {drawerCfg.heightsMm.map((hVal, idx) => (
+                            <div key={idx} className="space-y-0.5">
+                              <div className="flex items-center justify-between text-[9px] text-slate-300">
+                                <span>Drawer {idx + 1}</span>
+                                <input
+                                  type="number"
+                                  min={minSlot}
+                                  max={maxSlot}
+                                  step={5}
+                                  disabled={drawerCfg.count === 1}
+                                  value={hVal}
+                                  onChange={(e) => {
+                                    const next = [...drawerCfg.heightsMm];
+                                    next[idx] = Number(e.target.value) || minSlot;
+                                    onUpdateCabinet(withDrawerHeightsConfig(selectedCabinet, next, idx));
+                                  }}
+                                  className="w-12 bg-slate-900 border border-slate-700 rounded px-1 py-0.5 text-right font-mono text-[9px] text-slate-100"
+                                />
+                              </div>
+                              {drawerCfg.count > 1 && (
+                                <input
+                                  type="range"
+                                  min={minSlot}
+                                  max={maxSlot}
+                                  step={5}
+                                  value={hVal}
+                                  onChange={(e) => {
+                                    const next = [...drawerCfg.heightsMm];
+                                    next[idx] = Number(e.target.value);
+                                    onUpdateCabinet(withDrawerHeightsConfig(selectedCabinet, next, idx));
+                                  }}
+                                  className="w-full accent-amber-500 h-1"
+                                />
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })()}
+
                     {!isOpenShelfCabinet(selectedCabinet) &&
                       !isRollingShutterCabinet(selectedCabinet) &&
                       !isChimneyWallCabinet(selectedCabinet) && (
@@ -1281,6 +1417,104 @@ export const RealisticVisualizer = ({
                       </select>
                     </div>
                   )}
+
+                  {/* Adjustable 3D Appliance Position Fine-Tuning */}
+                  {(() => {
+                    const enabledItems = STUDIO_APPLIANCE_ITEMS.filter(
+                      (item) => studioAppliances[item.id]
+                    );
+                    if (enabledItems.length === 0) return null;
+                    const activeId = studioAppliances[selectedApplianceId]
+                      ? selectedApplianceId
+                      : enabledItems[0].id;
+                    const curOff = applianceOffsets[activeId] || {
+                      xMm: 0,
+                      yMm: 0,
+                      zMm: 0,
+                      rotDeg: 0
+                    };
+                    return (
+                      <div className="pt-2 border-t border-slate-700/60 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] uppercase tracking-wider font-semibold text-emerald-300">
+                            Adjust Appliance Position
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setApplianceOffsets(DEFAULT_APPLIANCE_OFFSETS)}
+                            className="text-[9px] text-slate-400 hover:text-white underline"
+                          >
+                            Reset All
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <select
+                            value={activeId}
+                            onChange={(e) => setSelectedApplianceId(e.target.value)}
+                            aria-label="Select appliance to adjust position"
+                            className="flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-slate-100 outline-none focus:border-emerald-400"
+                          >
+                            {enabledItems.map((item) => (
+                              <option key={item.id} value={item.id}>
+                                {item.label}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => resetApplianceOffset(activeId)}
+                            className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300"
+                            title="Reset selected appliance position"
+                          >
+                            Reset
+                          </button>
+                        </div>
+
+                        {[
+                          { axis: 'xMm', label: 'Left / Right (X)', min: -1500, max: 1500, step: 25, unit: 'mm' },
+                          { axis: 'zMm', label: 'Back / Front (Z)', min: -1000, max: 1000, step: 25, unit: 'mm' },
+                          { axis: 'yMm', label: 'Height (Y)', min: -400, max: 800, step: 20, unit: 'mm' },
+                          { axis: 'rotDeg', label: 'Rotation', min: -180, max: 180, step: 15, unit: '°' }
+                        ].map((ctrl) => (
+                          <div key={ctrl.axis} className="space-y-0.5">
+                            <div className="flex items-center justify-between text-[10px] text-slate-300">
+                              <span>{ctrl.label}</span>
+                              <div className="flex items-center space-x-1">
+                                <input
+                                  type="number"
+                                  min={ctrl.min}
+                                  max={ctrl.max}
+                                  step={ctrl.step}
+                                  value={curOff[ctrl.axis] || 0}
+                                  onChange={(e) =>
+                                    updateApplianceOffset(activeId, ctrl.axis, e.target.value)
+                                  }
+                                  aria-label={`${activeId} ${ctrl.label}`}
+                                  className="w-14 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-right font-mono text-[10px] text-slate-100"
+                                />
+                                <span className="text-[9px] text-slate-500">{ctrl.unit}</span>
+                              </div>
+                            </div>
+                            <input
+                              type="range"
+                              min={ctrl.min}
+                              max={ctrl.max}
+                              step={ctrl.step}
+                              value={curOff[ctrl.axis] || 0}
+                              onChange={(e) =>
+                                updateApplianceOffset(activeId, ctrl.axis, e.target.value)
+                              }
+                              className="w-full accent-emerald-400 h-1"
+                            />
+                          </div>
+                        ))}
+                        <p className="text-[9px] text-slate-500">
+                          Tip: Click any appliance in the 3D view or pick above to nudge it smoothly.
+                        </p>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 
@@ -1371,6 +1605,7 @@ export const RealisticVisualizer = ({
                 includeAppliances={includeAppliances}
                 studioAppliances={studioAppliances}
                 applianceOptions={applianceOptions}
+                applianceOffsets={applianceOffsets}
                 globalHandleOverride={globalHandleOverride}
                 globalRollingColorOverride={globalRollingColorOverride}
                 enableGlassShowcase={enableGlassShowcase}
@@ -1378,6 +1613,9 @@ export const RealisticVisualizer = ({
                 calibration={calibration}
                 selectedCabinetId={selectedCabinetId}
                 onSelectCabinet={(cab) => setSelectedCabinetId(cab ? cab.id : null)}
+                onSelectAppliance={(appId) => {
+                  if (appId) setSelectedApplianceId(appId);
+                }}
                 isOrbitEnabled={!isDraggingSlider}
               />
             </div>

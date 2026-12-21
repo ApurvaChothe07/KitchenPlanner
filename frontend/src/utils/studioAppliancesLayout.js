@@ -61,6 +61,26 @@ export const DEFAULT_APPLIANCE_OPTIONS = {
   airFryerPlacement: 'AUTO'
 };
 
+export const DEFAULT_APPLIANCE_OFFSETS = {
+  stove: { xMm: 0, yMm: 0, zMm: 0, rotDeg: 0 },
+  chimney: { xMm: 0, yMm: 0, zMm: 0, rotDeg: 0 },
+  oven: { xMm: 0, yMm: 0, zMm: 0, rotDeg: 0 },
+  airFryer: { xMm: 0, yMm: 0, zMm: 0, rotDeg: 0 },
+  mixer: { xMm: 0, yMm: 0, zMm: 0, rotDeg: 0 },
+  dishwasher: { xMm: 0, yMm: 0, zMm: 0, rotDeg: 0 },
+  fridge: { xMm: 0, yMm: 0, zMm: 0, rotDeg: 0 }
+};
+
+export const getApplianceOffsetMeters = (applianceOffsets, applianceId) => {
+  const raw = applianceOffsets?.[applianceId] || {};
+  return {
+    xM: (Number(raw.xMm) || 0) / 1000,
+    yM: (Number(raw.yMm) || 0) / 1000,
+    zM: (Number(raw.zMm) || 0) / 1000,
+    rotRad: ((Number(raw.rotDeg) || 0) * Math.PI) / 180
+  };
+};
+
 export const APPLIANCE_FOOTPRINTS_M = {
   stove: { w: 0.74, d: 0.5, h: 0.08 },
   oven: { w: 0.46, d: 0.34, h: 0.29 },
@@ -102,7 +122,8 @@ export const computeStudioApplianceLayout = (
   design,
   activeAppliances = DEFAULT_STUDIO_APPLIANCES,
   includeAppliances = true,
-  applianceOptions = DEFAULT_APPLIANCE_OPTIONS
+  applianceOptions = DEFAULT_APPLIANCE_OPTIONS,
+  applianceOffsets = DEFAULT_APPLIANCE_OFFSETS
 ) => {
   const opts = { ...DEFAULT_APPLIANCE_OPTIONS, ...(applianceOptions || {}) };
   const chimneyStyle = opts.chimneyStyle === 'T_SHAPE' ? 'T_SHAPE' : 'CURVED';
@@ -123,6 +144,7 @@ export const computeStudioApplianceLayout = (
   const roomHeightMm = design.roomHeightMm || 2800;
   const roomWm = roomWidthMm / 1000;
   const roomLm = roomLengthMm / 1000;
+  const roomHm = roomHeightMm / 1000;
   const cabinets = design.cabinets || [];
 
   const existingFridgeTall = cabinets.find((c) => getTallApplianceType(c) === 'FRIDGE');
@@ -807,12 +829,42 @@ export const computeStudioApplianceLayout = (
 
   void placedOvenCoords;
 
+  const adjustedPlacements = placements.map((p) => {
+    const offsetKey =
+      p.type === 'tallOven' || p.type === 'underCounterOvenBay'
+        ? 'oven'
+        : p.type;
+    if (!DEFAULT_APPLIANCE_OFFSETS[offsetKey]) return p;
+
+    const { xM, yM, zM, rotRad } = getApplianceOffsetMeters(applianceOffsets, offsetKey);
+    if (xM === 0 && yM === 0 && zM === 0 && rotRad === 0) return p;
+
+    const nextX = Math.max(-roomWm / 2 + 0.05, Math.min(roomWm / 2 - 0.05, (p.position[0] || 0) + xM));
+    const nextZ = Math.max(-roomLm / 2 + 0.05, Math.min(roomLm / 2 - 0.05, (p.position[2] || 0) + zM));
+
+    if (p.type === 'chimney') {
+      return {
+        ...p,
+        position: [nextX, p.position[1] || 0, nextZ],
+        mountBaseY: Math.max(1.0, Math.min(roomHm - 0.25, (p.mountBaseY ?? 1.56) + yM)),
+        rotationY: (p.rotationY || 0) + rotRad
+      };
+    }
+
+    const nextY = Math.max(0, Math.min(roomHm - 0.15, (p.position[1] || 0) + yM));
+    return {
+      ...p,
+      position: [nextX, nextY, nextZ],
+      rotationY: (p.rotationY || 0) + rotRad
+    };
+  });
+
   return {
     stoveCabId,
     dishwasherCabId,
     ovenTallCabId,
     underCounterOvenCabId,
     chimneyStyle,
-    placements
+    placements: adjustedPlacements
   };
 };

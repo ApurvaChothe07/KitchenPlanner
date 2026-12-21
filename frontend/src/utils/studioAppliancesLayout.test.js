@@ -5,6 +5,7 @@ import {
   OVEN_PLACEMENT_OPTIONS,
   AIR_FRYER_PLACEMENT_OPTIONS,
   APPLIANCE_FOOTPRINTS_M,
+  DEFAULT_APPLIANCE_OFFSETS,
   computeStudioApplianceLayout
 } from './studioAppliancesLayout.js';
 import {
@@ -263,5 +264,46 @@ assert.strictEqual(getRollingShutterColor(rollingCab), 'BLACK');
 rollingCab = withRollingShutterColor(rollingCab, 'SILVER');
 assert.strictEqual(getRollingShutterColor(rollingCab), 'SILVER');
 console.log('✓ Silver & Black rolling shutter color helpers & combo drawer tower verified');
+
+// 7. Adjustable 3D Appliance Position Offsets
+const baseStudioDesign = {
+  roomWidthMm: 4500,
+  roomLengthMm: 3600,
+  roomHeightMm: 2800,
+  cabinets: [
+    { id: 401, cabinetType: 'BASE', widthMm: 800, depthMm: 600, heightMm: 860, posX: 1200, posY: 0, posZ: 0 }
+  ]
+};
+const baselineLayout = computeStudioApplianceLayout(
+  baseStudioDesign,
+  DEFAULT_STUDIO_APPLIANCES,
+  true,
+  undefined,
+  DEFAULT_APPLIANCE_OFFSETS
+);
+const customOffsets = {
+  ...DEFAULT_APPLIANCE_OFFSETS,
+  airFryer: { xMm: 250, yMm: 100, zMm: 50, rotDeg: 90 },
+  chimney: { xMm: -200, yMm: 120, zMm: 0, rotDeg: 0 }
+};
+const shiftedLayout = computeStudioApplianceLayout(
+  baseStudioDesign,
+  DEFAULT_STUDIO_APPLIANCES,
+  true,
+  undefined,
+  customOffsets
+);
+const baseAf = baselineLayout.placements.find((p) => p.type === 'airFryer');
+const shiftedAf = shiftedLayout.placements.find((p) => p.type === 'airFryer');
+assert.ok(baseAf && shiftedAf, 'Air Fryer placement must exist');
+assert.ok(Math.abs((shiftedAf.position[0] - baseAf.position[0]) - 0.25) < 0.001, 'Air Fryer X shifts by +250mm');
+assert.ok(Math.abs((shiftedAf.position[1] - baseAf.position[1]) - 0.1) < 0.001, 'Air Fryer Y shifts by +100mm');
+assert.ok(Math.abs((shiftedAf.rotationY - baseAf.rotationY) - Math.PI / 2) < 0.001, 'Air Fryer rotates by 90 deg');
+
+const baseChimney = baselineLayout.placements.find((p) => p.type === 'chimney');
+const shiftedChimney = shiftedLayout.placements.find((p) => p.type === 'chimney');
+assert.ok(Math.abs((shiftedChimney.position[0] - baseChimney.position[0]) + 0.2) < 0.001, 'Chimney X shifts by -200mm');
+assert.ok(Math.abs((shiftedChimney.mountBaseY - baseChimney.mountBaseY) - 0.12) < 0.001, 'Chimney mountBaseY shifts by +120mm');
+console.log('✓ Adjustable 3D appliance X/Y/Z and rotation offsets verified');
 
 console.log('\nALL STUDIO APPLIANCE LAYOUT TESTS PASSED SUCCESSFULLY!');
