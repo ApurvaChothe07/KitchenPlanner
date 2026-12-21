@@ -11,7 +11,8 @@ import {
 import { isCabinetColliding } from './coordinates.js';
 import {
   generateLayoutCabinets,
-  autoArrangeLayoutAndAppliances
+  autoArrangeLayoutAndAppliances,
+  generateAestheticReferenceKitchen
 } from './layoutTemplates.js';
 
 console.log('Running Appliance Helpers & 2D/3D Sync Unit Tests...');
@@ -168,4 +169,28 @@ for (let i = 0; i < emptyBoxes.length; i++) {
   }
 }
 console.log('✓ Zero-overlap Auto-Arrange verified for all 7 appliances across all 5 layouts and empty rooms');
+
+// 7. Reference Aesthetic Kitchen Layout must have zero overlaps across standard & compact rooms
+[
+  [4500, 3600, 2800],
+  [3300, 3000, 2700]
+].forEach(([rw, rl, rh]) => {
+  const ref = generateAestheticReferenceKitchen(rw, rl, rh);
+  assert.strictEqual(ref.layoutType, 'L_SHAPED');
+  assert.ok(ref.cabinets.length >= 10, 'Reference layout includes full base & upper composition');
+  assert.ok(ref.appliances.some((a) => a.kind === 'stove'), 'Includes centered stove');
+  assert.ok(ref.appliances.some((a) => a.kind === 'chimney' && a.chimneyStyle === 'T_SHAPE'), 'Includes slim T-shape chimney');
+  assert.ok(ref.appliances.some((a) => a.kind === 'airFryer'), 'Includes countertop air fryer');
+
+  for (let i = 0; i < ref.cabinets.length; i++) {
+    for (let j = i + 1; j < ref.cabinets.length; j++) {
+      assert.strictEqual(
+        isCabinetColliding(ref.cabinets[i], ref.cabinets[j]),
+        false,
+        `Reference cabinets ${ref.cabinets[i].cabinetType} and ${ref.cabinets[j].cabinetType} must not overlap in ${rw}x${rl}`
+      );
+    }
+  }
+});
+console.log('✓ Reference Aesthetic Kitchen layout integrity and zero-collision verified');
 console.log('\nALL APPLIANCE HELPER TESTS PASSED SUCCESSFULLY!');

@@ -15,6 +15,8 @@ import {
   getCabinetFloorRects,
   isBaseCabinetType,
   isTallCabinetType,
+  isGlassDoorCabinet,
+  isOpenShelfCabinet,
   clampWithinRoom,
   snapToGridMm
 } from './coordinates.js';
@@ -881,12 +883,12 @@ export const autoArrangeExistingCabinets = (
   // Corner -> Storage/Tall -> Sink/Wet prep -> Workspace/Prep -> Drawers -> Cooktop/Hob -> Misc
   const floorUnits = [
     ...cornerBaseUnits,
-    ...tallUnits,
     ...sinkUnits,
     ...baseUnits,
     ...drawerUnits,
     ...hobUnits,
-    ...otherUnits
+    ...otherUnits,
+    ...tallUnits
   ];
 
   // 1. Arrange Floor Units along layout active walls
@@ -1182,6 +1184,19 @@ export const autoArrangeExistingCabinets = (
     }
   });
 
+  // Separate decorative glass/open-shelf wall accents so they frame ends & corners symmetrically,
+  // while solid wall storage cabinets occupy the clean center span.
+  const cornerAccentWalls = [];
+  const solidWalls = [];
+  wallUnits.forEach((w) => {
+    if (isGlassDoorCabinet(w) || isOpenShelfCabinet(w)) {
+      cornerAccentWalls.push(w);
+    } else {
+      solidWalls.push(w);
+    }
+  });
+  const orderedWallUnits = [...solidWalls, ...cornerAccentWalls];
+
   // 2. Arrange Overhead Wall Units along perimeter walls (place L-corner overheads first)
   wallCornerUnits.forEach((wc) => {
     if (!tryPlaceCab(wc, 0, 0, wallElevZ, 0)) {
@@ -1195,7 +1210,7 @@ export const autoArrangeExistingCabinets = (
     case 'STRAIGHT': {
       let wallX = 0;
       let wallBotX = 0;
-      wallUnits.forEach((cab) => {
+      orderedWallUnits.forEach((cab) => {
         let res = placeOnTopWall(cab, wallX, wallElevZ);
         if (res !== -1) {
           wallX = res;
@@ -1212,7 +1227,7 @@ export const autoArrangeExistingCabinets = (
       let wallLeftY = 400;
       let wallRightY = 400;
 
-      wallUnits.forEach((cab, idx) => {
+      orderedWallUnits.forEach((cab, idx) => {
         let placed = false;
         if (idx % 2 === 0) {
           let res = placeOnTopWall(cab, wallTopX, wallElevZ);
@@ -1252,7 +1267,7 @@ export const autoArrangeExistingCabinets = (
 
     case 'ISLAND': {
       let wallX = 100;
-      wallUnits.forEach((cab) => {
+      orderedWallUnits.forEach((cab) => {
         let res = placeOnTopWall(cab, wallX, wallElevZ);
         if (res !== -1) {
           wallX = res;
@@ -1273,7 +1288,7 @@ export const autoArrangeExistingCabinets = (
       let wallLeftY = 400;
       let wallRightY = 400;
 
-      wallUnits.forEach((cab, idx) => {
+      orderedWallUnits.forEach((cab, idx) => {
         let placed = false;
         const target = idx % 3;
         if (target === 1) {
@@ -1321,7 +1336,7 @@ export const autoArrangeExistingCabinets = (
     case 'PARALLEL': {
       let wallLeftY = 100;
       let wallRightY = 100;
-      wallUnits.forEach((cab, idx) => {
+      orderedWallUnits.forEach((cab, idx) => {
         let placed = false;
         if (idx % 2 === 0) {
           let lRes = placeOnLeftWall(cab, wallLeftY, wallElevZ);
@@ -1354,7 +1369,7 @@ export const autoArrangeExistingCabinets = (
 
     default: {
       let wallX = 0;
-      wallUnits.forEach((cab) => {
+      orderedWallUnits.forEach((cab) => {
         let res = placeOnTopWall(cab, wallX, wallElevZ);
         if (res !== -1) wallX = res;
       });
@@ -1792,5 +1807,331 @@ export const autoArrangeLayoutAndAppliances = (
   return {
     cabinets: arrangedCabinets,
     appliances: placedAppliances.map((a) => arrangedAppliancesMap.get(a.id) || a)
+  };
+};
+
+/**
+ * Generates an aesthetic Modscale-inspired luxury kitchen arrangement matching the user's reference photo:
+ * - Warm Taupe / Greige lower cabinetry (#8b7e74) with G-profile handles
+ * - Half-blocked corner with pull-out drawers, wide 3-drawer hob unit, sink & mesh-basket accent end
+ * - Gloss Cream / Alabaster upper wall cabinets (#f4efe6) symmetrically framed by black-framed glass
+ *   showcases and illuminated open display shelves
+ * - T-Shape chimney & 4-burner stove centered on Left run, Air Fryer cleanly positioned on Back counter
+ */
+export const generateAestheticReferenceKitchen = (
+  roomWidthMm = 4500,
+  roomLengthMm = 3600,
+  roomHeightMm = 2800
+) => {
+  const safeW = Math.max(2700, roomWidthMm || 4500);
+  const safeL = Math.max(2700, roomLengthMm || 3600);
+  const wallElevZ = Math.min(1480, Math.max(1350, (roomHeightMm || 2800) - 1320));
+  const chimneyZ = wallElevZ + 80;
+
+  let tempId = -Date.now() * 1000 - 500;
+  const makeCab = (data) => {
+    tempId -= 1;
+    return {
+      id: tempId,
+      carcassMaterial: 'BWR_PLYWOOD',
+      shutterMaterial: 'LAMINATE',
+      finishColor: '#8b7e74',
+      posZ: 0,
+      rotation: 0,
+      notes: '',
+      ...data
+    };
+  };
+
+  const TAUPE = '#8b7e74';
+  const CREAM = '#f4efe6';
+  const GLASS_FRAME = '#1e293b';
+  const WALNUT_GLOW = '#8c5e3c';
+
+  const cabinets = [];
+  const appliances = [];
+
+  // 1. Junction L-Corner (0, 0)
+  cabinets.push(
+    makeCab({
+      cabinetType: 'CORNER',
+      widthMm: 900,
+      depthMm: 900,
+      heightMm: 860,
+      posX: 0,
+      posY: 0,
+      finishColor: TAUPE,
+      notes: 'Half-blocked corner base with pull-out drawers [cornerMode:BLOCK_LEFT_DRAWERS][handle:G_PROFILE]'
+    })
+  );
+
+  // 2. Left Wall Cook & Clean Run (posX = 0, rot = 270 -> faces East into room)
+  const sinkW = safeL >= 3400 ? 900 : 600;
+  const prepW = safeL >= 3000 ? 600 : 450;
+  const hobW = 900;
+  let leftCursorY = 900;
+
+  cabinets.push(
+    makeCab({
+      cabinetType: 'DOUBLE_DOOR_BASE',
+      widthMm: prepW,
+      depthMm: 600,
+      heightMm: 860,
+      posX: 0,
+      posY: leftCursorY,
+      rotation: 270,
+      finishColor: TAUPE,
+      notes: 'Warm greige prep base beside corner [handle:G_PROFILE]'
+    })
+  );
+  leftCursorY += prepW;
+
+  const hobY = leftCursorY;
+  cabinets.push(
+    makeCab({
+      cabinetType: 'HOB_BASE',
+      widthMm: hobW,
+      depthMm: 600,
+      heightMm: 860,
+      posX: 0,
+      posY: hobY,
+      rotation: 270,
+      finishColor: TAUPE,
+      notes: '3-drawer tandem cooktop base [drawerHeights:155,265,305][handle:G_PROFILE]'
+    })
+  );
+
+  appliances.push({
+    id: `app_ref_stove_${Date.now()}`,
+    kind: 'stove',
+    name: '4-Burner Gas Stove',
+    widthMm: 740,
+    depthMm: 500,
+    heightMm: 80,
+    posX: 50,
+    posY: hobY + Math.round((hobW - 740) / 2),
+    posZ: 860,
+    rotation: 270
+  });
+
+  appliances.push({
+    id: `app_ref_chimney_${Date.now()}`,
+    kind: 'chimney',
+    name: 'Slim T-Shape Chimney Hood',
+    widthMm: 840,
+    depthMm: 460,
+    heightMm: 700,
+    posX: 0,
+    posY: hobY + Math.round((hobW - 840) / 2),
+    posZ: chimneyZ,
+    rotation: 270,
+    chimneyStyle: 'T_SHAPE'
+  });
+  leftCursorY += hobW;
+
+  if (leftCursorY + sinkW <= safeL) {
+    cabinets.push(
+      makeCab({
+        cabinetType: 'SINK_BASE',
+        widthMm: sinkW,
+        depthMm: 600,
+        heightMm: 860,
+        posX: 0,
+        posY: leftCursorY,
+        rotation: 270,
+        finishColor: TAUPE,
+        notes: 'Undermount sink workstation with swan-neck faucet [handle:G_PROFILE]'
+      })
+    );
+    cabinets.push(
+      makeCab({
+        cabinetType: 'DOUBLE_DOOR_WALL',
+        widthMm: sinkW,
+        depthMm: 350,
+        heightMm: 720,
+        posX: 0,
+        posY: leftCursorY,
+        posZ: wallElevZ,
+        rotation: 270,
+        carcassMaterial: 'MDF',
+        shutterMaterial: 'GLASS',
+        finishColor: GLASS_FRAME,
+        notes: 'Black-framed transparent glass crockery showcase with warm LED light'
+      })
+    );
+  }
+
+  // Left Wall Overhead Accent & Gloss Cream Run (between corner and chimney zone)
+  cabinets.push(
+    makeCab({
+      cabinetType: 'DOUBLE_DOOR_WALL',
+      widthMm: 600,
+      depthMm: 350,
+      heightMm: 720,
+      posX: 0,
+      posY: 350,
+      posZ: wallElevZ,
+      rotation: 270,
+      carcassMaterial: 'MDF',
+      shutterMaterial: 'GLASS',
+      finishColor: GLASS_FRAME,
+      notes: 'Corner-side framed transparent glass display cabinet with warm backlight'
+    })
+  );
+  if (hobY - 950 >= 450) {
+    cabinets.push(
+      makeCab({
+        cabinetType: 'SINGLE_DOOR_WALL',
+        widthMm: hobY - 950,
+        depthMm: 350,
+        heightMm: 720,
+        posX: 0,
+        posY: 950,
+        posZ: wallElevZ,
+        rotation: 270,
+        carcassMaterial: 'MDF',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: CREAM,
+        notes: 'High-gloss warm cream overhead cabinet [handle:TOP_EDGE]'
+      })
+    );
+  }
+
+  // 3. Back Wall Prep & Basket End Run (posY = 0, rot = 0 -> faces South)
+  const backMainW = safeW >= 3200 ? 900 : 750;
+  cabinets.push(
+    makeCab({
+      cabinetType: 'DOUBLE_DOOR_BASE',
+      widthMm: backMainW,
+      depthMm: 600,
+      heightMm: 860,
+      posX: 900,
+      posY: 0,
+      finishColor: TAUPE,
+      notes: 'Warm greige double-door prep counter base [handle:G_PROFILE]'
+    })
+  );
+
+  // Air Fryer sitting neatly on the Back Wall prep counter (matching reference photo)
+  appliances.push({
+    id: `app_ref_airfryer_${Date.now()}`,
+    kind: 'airFryer',
+    name: 'Digital Air Fryer',
+    widthMm: 280,
+    depthMm: 280,
+    heightMm: 330,
+    posX: 1200,
+    posY: 150,
+    posZ: 860,
+    rotation: 0
+  });
+
+  const meshEndX = 900 + backMainW;
+  const meshEndW = Math.min(900, Math.max(600, safeW - meshEndX - 100));
+  if (meshEndX + meshEndW <= safeW) {
+    cabinets.push(
+      makeCab({
+        cabinetType: 'TWO_DRAWER_BASE',
+        widthMm: meshEndW,
+        depthMm: 600,
+        heightMm: 860,
+        posX: meshEndX,
+        posY: 0,
+        shutterMaterial: 'MESH_DRAWER',
+        finishColor: TAUPE,
+        notes: 'Pull-out ventilated wicker/mesh basket drawers at run end [drawerHeights:360,365][handle:G_PROFILE]'
+      })
+    );
+  }
+
+  // Back Wall Overhead Architectural Sequence:
+  // Open Corner Shelf -> Glass Showcase -> Gloss Cream Upper -> Backlit Open End Display
+  cabinets.push(
+    makeCab({
+      cabinetType: 'SINGLE_DOOR_WALL',
+      widthMm: 450,
+      depthMm: 350,
+      heightMm: 720,
+      posX: 0,
+      posY: 0,
+      posZ: wallElevZ,
+      carcassMaterial: 'MDF',
+      shutterMaterial: 'OPEN_SHELF',
+      finishColor: WALNUT_GLOW,
+      notes: 'Illuminated open corner display shelves [shelves:3][shelfThick:20][shelfDepth:320]'
+    })
+  );
+  cabinets.push(
+    makeCab({
+      cabinetType: 'SINGLE_DOOR_WALL',
+      widthMm: 450,
+      depthMm: 350,
+      heightMm: 720,
+      posX: 450,
+      posY: 0,
+      posZ: wallElevZ,
+      carcassMaterial: 'MDF',
+      shutterMaterial: 'GLASS',
+      finishColor: GLASS_FRAME,
+      notes: 'Black-framed transparent glass upper display [handle:SLIM_HANDLE]'
+    })
+  );
+  cabinets.push(
+    makeCab({
+      cabinetType: 'DOUBLE_DOOR_WALL',
+      widthMm: backMainW,
+      depthMm: 350,
+      heightMm: 720,
+      posX: 900,
+      posY: 0,
+      posZ: wallElevZ,
+      carcassMaterial: 'MDF',
+      shutterMaterial: 'ACRYLIC',
+      finishColor: CREAM,
+      notes: 'High-gloss cream seamless overhead storage [handle:TOP_EDGE]'
+    })
+  );
+
+  const openEndX = meshEndX + Math.max(0, meshEndW - 450);
+  const creamEndW = openEndX - meshEndX;
+  if (creamEndW >= 300) {
+    cabinets.push(
+      makeCab({
+        cabinetType: 'SINGLE_DOOR_WALL',
+        widthMm: creamEndW,
+        depthMm: 350,
+        heightMm: 720,
+        posX: meshEndX,
+        posY: 0,
+        posZ: wallElevZ,
+        carcassMaterial: 'MDF',
+        shutterMaterial: 'ACRYLIC',
+        finishColor: CREAM,
+        notes: 'High-gloss cream overhead unit [handle:TOP_EDGE]'
+      })
+    );
+  }
+  if (openEndX + 450 <= safeW) {
+    cabinets.push(
+      makeCab({
+        cabinetType: 'SINGLE_DOOR_WALL',
+        widthMm: 450,
+        depthMm: 350,
+        heightMm: 720,
+        posX: openEndX,
+        posY: 0,
+        posZ: wallElevZ,
+        carcassMaterial: 'MDF',
+        shutterMaterial: 'OPEN_SHELF',
+        finishColor: WALNUT_GLOW,
+        notes: 'Doorless backlit walnut open display shelves next to doorway [shelves:3][shelfThick:20][shelfDepth:320]'
+      })
+    );
+  }
+
+  return {
+    layoutType: 'L_SHAPED',
+    cabinets,
+    appliances
   };
 };

@@ -1395,8 +1395,10 @@ export const PREDEFINED_CABINETS = [
 export const CABINET_COLOR_PALETTE = [
   // Whites & Creams
   { name: 'Pure White', hex: '#f8fafc', category: 'Whites & Creams' },
+  { name: 'Cream Alabaster', hex: '#f4efe6', category: 'Whites & Creams' },
   { name: 'Warm Alabaster', hex: '#f1ede4', category: 'Whites & Creams' },
   { name: 'Linen Oat', hex: '#e2ded8', category: 'Whites & Creams' },
+  { name: 'Warm Greige', hex: '#8b7e74', category: 'Greys & Slates' },
   { name: 'Cloud Grey', hex: '#94a3b8', category: 'Greys & Slates' },
   // Greys & Slates
   { name: 'Slate Grey', hex: '#64748b', category: 'Greys & Slates' },

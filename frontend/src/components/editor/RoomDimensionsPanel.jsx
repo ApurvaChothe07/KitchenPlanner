@@ -1,5 +1,5 @@
 import React from 'react';
-import { Maximize2, Layers, Wand2 } from 'lucide-react';
+import { Maximize2, Layers, Wand2, Sparkles } from 'lucide-react';
 import { LAYOUT_CONFIGS } from '../../utils/layoutTemplates';
 
 export const RoomDimensionsPanel = ({
@@ -9,7 +9,8 @@ export const RoomDimensionsPanel = ({
   layoutType,
   onChangeDimensions,
   onChangeLayoutType,
-  onAutoArrangeLayout
+  onAutoArrangeLayout,
+  onApplyAestheticPreset
 }) => {
   const currentConfig = LAYOUT_CONFIGS[layoutType] || LAYOUT_CONFIGS.L_SHAPED;
 
@@ -26,6 +27,16 @@ export const RoomDimensionsPanel = ({
           <span className="hidden sm:inline-flex text-[11px] px-2 py-0.5 rounded-full bg-brand-950 border border-brand-500/40 text-brand-300 font-medium">
             {currentConfig.badge}
           </span>
+          {onApplyAestheticPreset && (
+            <button
+              onClick={onApplyAestheticPreset}
+              className="px-2.5 py-1 text-xs bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-200 rounded-lg transition font-medium flex items-center space-x-1.5 shadow-sm"
+              title="Arrange a luxury Greige, Cream & Illuminated Glass kitchen inspired by the reference design"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+              <span>Aesthetic Preset</span>
+            </button>
+          )}
           {onAutoArrangeLayout && (
             <button
               onClick={onAutoArrangeLayout}

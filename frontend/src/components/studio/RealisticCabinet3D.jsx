@@ -35,7 +35,7 @@ import {
 } from './StudioAppliances';
 import { DraggableStudioAppliance } from './DraggableStudioAppliance';
 import { localToWorldXZ } from '../../utils/studioAppliancesLayout';
-import { getTerrazzoTexture, getMarbleTexture, getGraniteTexture } from '../../utils/realisticTextures';
+import { getTerrazzoTexture, getMarbleTexture, getGraniteTexture, getGreyMarbleTexture } from '../../utils/realisticTextures';
 
 export const RealisticCabinet3D = ({
   cabinet,
@@ -131,6 +131,7 @@ export const RealisticCabinet3D = ({
   // Resolve Countertop Texture & Material
   const countertopMap = useMemo(() => {
     if (countertopStyle === 'TERRAZZO') return getTerrazzoTexture();
+    if (countertopStyle === 'GREY_MARBLE') return getGreyMarbleTexture();
     if (countertopStyle === 'WHITE_QUARTZ') return getMarbleTexture();
     if (countertopStyle === 'BLACK_GRANITE') return getGraniteTexture();
     return getTerrazzoTexture();

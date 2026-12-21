@@ -85,7 +85,8 @@ export const RealisticVisualizer = ({
   onAddAppliance,
   onMoveAppliance,
   onUpdateAppliance,
-  onDeleteAppliance
+  onDeleteAppliance,
+  onApplyAestheticPreset
 }) => {
   const sceneRef = useRef(null);
   const containerRef = useRef(null);
@@ -1344,11 +1345,34 @@ export const RealisticVisualizer = ({
                 onChange={(e) => setCountertopStyle(e.target.value)}
                 className="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-200 text-xs focus:border-amber-500 focus:outline-none"
               >
-                <option value="TERRAZZO">Terrazzo Speckle (Matching reference photo)</option>
+                <option value="GREY_MARBLE">Warm Grey Veined Marble (Reference Luxury)</option>
+                <option value="TERRAZZO">Terrazzo Speckle</option>
                 <option value="WHITE_QUARTZ">Calacatta White Vein Marble</option>
                 <option value="BLACK_GRANITE">Black Galaxy Granite</option>
               </select>
             </div>
+
+            {/* One-Click Reference Aesthetic Layout + Material Sync */}
+            {onApplyAestheticPreset && (
+              <button
+                type="button"
+                onClick={() => {
+                  onApplyAestheticPreset();
+                  setFinishStyle('CUSTOM');
+                  setCountertopStyle('GREY_MARBLE');
+                  setLightingPreset('WARM_EVENING');
+                  setCameraPreset('SHOWCASE');
+                  setGlobalHandleOverride('CUSTOM');
+                  setIncludeAppliances(true);
+                  setApplianceOffsets(DEFAULT_APPLIANCE_OFFSETS);
+                }}
+                className="w-full py-1.5 px-2.5 rounded-lg bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 hover:to-orange-500/30 border border-amber-500/50 text-amber-200 text-[11px] font-semibold flex items-center justify-center space-x-1.5 transition shadow-sm"
+                title="Arrange Greige lower units, Gloss Cream + Glass + Illuminated Open Shelves, T-Chimney, Mesh Basket Base & Grey Marble"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                <span>Apply Reference Aesthetic Kitchen</span>
+              </button>
+            )}
 
             {/* Lighting & Ambiance */}
             <div>

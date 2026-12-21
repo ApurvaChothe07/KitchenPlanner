@@ -21,7 +21,7 @@ import {
 } from './StudioAppliances';
 import { from3DCoordinatesForAppliance } from '../../utils/applianceHelpers';
 import { snapToGridMm, clampWithinRoom } from '../../utils/coordinates';
-import { getFloorTileTexture, getTerrazzoTexture, getMarbleTexture, getGraniteTexture } from '../../utils/realisticTextures';
+import { getFloorTileTexture, getTerrazzoTexture, getMarbleTexture, getGraniteTexture, getGreyMarbleTexture } from '../../utils/realisticTextures';
 
 const StudioDropBridge = ({ roomRootRef, onRegister }) => {
   const { camera, gl } = useThree();
@@ -194,6 +194,7 @@ export const RealisticScene3D = forwardRef(({
   const floorMap = useMemo(() => getFloorTileTexture(), []);
   const backsplashMap = useMemo(() => {
     if (countertopStyle === 'TERRAZZO') return getTerrazzoTexture();
+    if (countertopStyle === 'GREY_MARBLE') return getGreyMarbleTexture();
     if (countertopStyle === 'WHITE_QUARTZ') return getMarbleTexture();
     if (countertopStyle === 'BLACK_GRANITE') return getGraniteTexture();
     return getTerrazzoTexture();

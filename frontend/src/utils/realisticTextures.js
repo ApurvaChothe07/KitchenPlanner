@@ -177,6 +177,54 @@ export function getMarbleTexture() {
 }
 
 /**
+ * Procedural Warm Grey Veined Marble Texture (matches luxury greige/cream stone reference)
+ */
+export function getGreyMarbleTexture() {
+  if (textureCache.has('grey_marble')) return textureCache.get('grey_marble');
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 1024;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#9b9690';
+  ctx.fillRect(0, 0, 1024, 1024);
+
+  // Subtle smoky grey stone patches
+  for (let i = 0; i < 16; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(120, 114, 108, 0.25)' : 'rgba(182, 177, 171, 0.22)';
+    ctx.beginPath();
+    ctx.arc(Math.random() * 1024, Math.random() * 1024, Math.random() * 220 + 80, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Organic light quartz veins
+  ctx.lineCap = 'round';
+  for (let v = 0; v < 10; v++) {
+    ctx.strokeStyle = v % 3 === 0 ? 'rgba(241, 245, 249, 0.42)' : 'rgba(214, 211, 209, 0.35)';
+    ctx.lineWidth = v % 3 === 0 ? 3.5 : 1.6;
+    ctx.beginPath();
+    let x = Math.random() * 1024;
+    let y = 0;
+    ctx.moveTo(x, y);
+    while (y < 1024) {
+      x += (Math.random() - 0.42) * 75;
+      y += Math.random() * 75 + 25;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(2, 2);
+
+  textureCache.set('grey_marble', texture);
+  return texture;
+}
+
+/**
  * Procedural Black Granite Texture
  */
 export function getGraniteTexture() {
