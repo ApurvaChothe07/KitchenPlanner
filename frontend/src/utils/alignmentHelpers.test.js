@@ -201,4 +201,71 @@ assert.strictEqual(islandAligned.posX, 2000);
 assert.strictEqual(islandAligned.posY, 1600);
 
 console.log('✓ Edge-to-edge attach, overlap escape, wall/countertop/chimney alignment, and free drop verified');
+
+// 8. Wall component dragged/dropped near another wall component (with base cabinet below):
+//    - MUST align flush with nearby wall component (NOT pulled off wall to base cabinet's 600mm front)
+//    - MUST match nearby wall component's elevation (posZ)
+const wallHostElevated = {
+  id: 201,
+  cabinetType: 'WALL',
+  widthMm: 600,
+  depthMm: 350,
+  heightMm: 720,
+  posX: 0,
+  posY: 0,
+  posZ: 1550,
+  rotation: 0
+};
+const wallDroppedNearBaseAndWall = {
+  id: 202,
+  cabinetType: 'DOUBLE_DOOR_WALL',
+  widthMm: 600,
+  depthMm: 350,
+  heightMm: 720,
+  posX: 710,
+  posY: 200,
+  posZ: 1450,
+  rotation: 0
+};
+const wallAlignedToWall = alignComponentWithNearby(wallDroppedNearBaseAndWall, {
+  ...roomCtx,
+  cabinets: [baseCab1, wallHostElevated]
+});
+assert.strictEqual(wallAlignedToWall.posX, 600, 'Wall unit snaps flush beside nearby wall unit (X=600)');
+assert.strictEqual(wallAlignedToWall.posY, 0, 'Wall unit stays flush on back wall (not pulled to base 600mm front)');
+assert.strictEqual(wallAlignedToWall.posZ, 1550, 'Wall unit aligns elevation posZ with nearby wall unit (1550)');
+
+// 9. Wall unit dropped along rotated Left Wall run (rot=270) aligns orientation & depth seamlessly
+const leftWallCab = {
+  id: 203,
+  cabinetType: 'WALL',
+  widthMm: 600,
+  depthMm: 350,
+  heightMm: 720,
+  posX: 0,
+  posY: 600,
+  posZ: 1450,
+  rotation: 270
+};
+const freshLeftWallDrop = {
+  id: 204,
+  cabinetType: 'SINGLE_DOOR_WALL',
+  widthMm: 450,
+  depthMm: 350,
+  heightMm: 720,
+  posX: 40,
+  posY: 1280,
+  posZ: 1450,
+  rotation: 0
+};
+const leftWallAligned = alignComponentWithNearby(freshLeftWallDrop, {
+  ...roomCtx,
+  cabinets: [leftWallCab],
+  allowAutoRotate: true
+});
+assert.strictEqual(leftWallAligned.rotation, 270, 'Fresh wall drop rotates to match adjacent Left Wall run (270°)');
+assert.strictEqual(leftWallAligned.posX, 0, 'Left Wall unit aligns flush at X=0');
+assert.strictEqual(leftWallAligned.posY, 1200, 'Left Wall unit attaches flush below 600..1200 neighbor (Y=1200)');
+
+console.log('✓ Wall-to-wall alignment, elevation sync, base-depth isolation, and rotated wall-run matching verified');
 console.log('\nALL NEARBY ALIGNMENT TESTS PASSED SUCCESSFULLY!');
